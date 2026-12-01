@@ -43,6 +43,7 @@ async function renderViettelHtml(o) {
     const [barcode, qr] = await Promise.all([viettelBarcodeImg(code), viettelQrImg(code)]);
     const tinhSort = o.sortcode ? `${o.tinh} - ${o.sortcode}` : o.tinh;
     const cod = (Number(o.cod) || 0).toLocaleString('vi-VN');
+    const inputKg = Number(String(o.viettel_input_kg ?? o.kg ?? '').trim().replace(',', '.'));
 
     return `<html><head>
                 <meta charset="utf-8">
@@ -58,7 +59,7 @@ async function renderViettelHtml(o) {
                     <tr><td colspan="2">Tỉnh/TP: <p style="font-size:14px;display:inline;font-weight: bold;">${escapeHtml(tinhSort)}</p></td></tr>
                     <tr><td colspan="2">Quận/Huyện: <p style="font-size:13px;display:inline;font-weight: bold;">${escapeHtml(o.huyen)}</p></td></tr>
                     <tr><td colspan="2">Phường/Xã: <p style="font-size:13px;display:inline;font-weight: bold;">${escapeHtml(o.xa)}</p></td></tr>
-                    <tr><td colspan="2" align="right"><p style="font-size:10px;display:inline;">${billedGram(o.viettel_input_kg ?? o.kg) / 1000} KG</p></td></tr>
+                    <tr><td colspan="2" align="right"><p style="font-size:10px;display:inline;">${Number.isFinite(inputKg) && inputKg > 0 ? inputKg : '—'} KG</p></td></tr>
                     <tr><td colspan="2"><center>${barcode}<br><p style="font-size:10px;display:inline;vertical-align: top;">${escapeHtml(code)}</p></center></td></tr>
                     <tr><td colspan="2"><h5>${escapeHtml(o.name)} • ${escapeHtml(o.phone)}</h5></td></tr>
                     <tr><td colspan="2"><p style="font-size:10px;display:inline;vertical-align: top;">${escapeHtml(catGonChuoi(o.address, 60))}</p></td></tr>

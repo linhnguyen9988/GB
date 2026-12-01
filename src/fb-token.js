@@ -40,10 +40,24 @@ async function fetchUserTokens(page, log = () => { }) {
 }
 
 async function validateTokenInPage(page, token) {
-    await page.goto('https://graph.facebook.com/v16.0/me?fields=id,name&access_token=' + encodeURIComponent(token),
+    const response = await page.goto('https://graph.facebook.com/v16.0/me?fields=id,name&access_token=' + encodeURIComponent(token),
         { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const text = await page.evaluate(() => document.body ? document.body.innerText : '');
-    try { return JSON.parse(text); } catch (e) { return { error: { message: 'Phản hồi không phải JSON: ' + String(text).slice(0, 120) } }; }
+    if (response) {
+        try {
+            const text = await response.text();
+            const data = JSON.parse(String(text).replace(/^\uFEFF/, ''));
+            if (data && typeof data === 'object' && !Array.isArray(data) &&
+                (data.error || (response.ok() && typeof data.id === 'string' && data.id))) return data;
+            return { error: { message: 'Facebook không trả về thông tin tài khoản hợp lệ (HTTP ' + response.status() + ').' } };
+        } catch (_) {}
+    }
+    try {
+        const text = await page.evaluate(() => document.body ? document.body.innerText : '');
+        const data = JSON.parse(String(text).replace(/^\uFEFF/, ''));
+        if (data && typeof data === 'object' && !Array.isArray(data) &&
+            (data.error || ((!response || response.ok()) && typeof data.id === 'string' && data.id))) return data;
+    } catch (_) {}
+    return { error: { message: 'Không đọc được phản hồi JSON từ Facebook' + (response ? ' (HTTP ' + response.status() + ')' : '') + '.' } };
 }
 
 async function refreshUserToken(page, saveToken, log = () => { }) {

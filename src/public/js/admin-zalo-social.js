@@ -50,6 +50,20 @@
       const detail = document.createElement('div'); detail.className = 'text-body-secondary';
       detail.textContent = [person.phone, person.uid ? 'UID ' + person.uid : 'Chưa tra UID Zalo'].filter(Boolean).join(' · ');
       info.append(name, detail); row.append(checkbox, info);
+      if (target === el('customers') && person.uid) {
+        const invite = document.createElement('button'); invite.type = 'button';
+        invite.className = 'btn btn-primary btn-sm flex-shrink-0';
+        const friendState = person.friendState || (friends.some(friend => friend.uid === person.uid) ? 'friends' : null);
+        invite.textContent = friendState === 'friends' ? 'Đã là bạn' : ['sent', 'pending_request'].includes(friendState) ? 'Đã gửi lời mời' : 'Kết bạn';
+        invite.disabled = busy || Boolean(friendState);
+        invite.addEventListener('click', () => run(async () => {
+          const result = await request('/friend-request', 'POST', { accountId, uid: person.uid });
+          if (result.accountId !== accountId) throw new Error('Tài khoản Zalo đã thay đổi. Hãy tải lại.');
+          for (const customer of customers) if (customer.uid === result.uid) customer.friendState = result.state;
+          el('status').textContent = result.message;
+        }));
+        row.appendChild(invite);
+      }
       if (!person.uid && person.phone) {
         const check = document.createElement('button'); check.type = 'button'; check.className = 'btn btn-outline-primary btn-sm flex-shrink-0';
         check.textContent = 'Tra Zalo'; check.disabled = busy;
@@ -57,7 +71,7 @@
           const { recipient } = await request('/check-phone', 'POST', { phone: person.phone });
           if (recipient.accountId !== accountId) throw new Error('Tài khoản Zalo đã thay đổi. Hãy tải lại.');
           person.uid = recipient.uid; if (!person.name) person.name = recipient.name;
-          el('status').textContent = 'Đã tìm thấy UID. Tích chọn khách để thêm vào nhóm.';
+          el('status').textContent = 'Đã tìm thấy Zalo. Bấm Kết bạn hoặc tích chọn để thêm vào nhóm.';
         })); row.appendChild(check);
       }
       fragment.appendChild(row);
@@ -149,12 +163,13 @@
   el('search-customers').addEventListener('click', () => run(async () => {
     const result = await request('/customers?q=' + encodeURIComponent(el('search').value));
     setAccount(result.accountId); customers = result.customers;
-    el('status').textContent = customers.length ? 'Tìm thấy ' + customers.length + ' khách. Tra UID cho khách chưa có rồi tích chọn.' : 'Không tìm thấy khách trong GB.';
+    el('status').textContent = customers.length ? 'Tìm thấy ' + customers.length + ' khách. Tra Zalo nếu chưa có UID, sau đó bấm Kết bạn.' : 'Không tìm thấy khách trong GB.';
   }));
+  el('search').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); el('search-customers').click(); } });
   el('find-phone').addEventListener('click', () => run(async () => {
     const { recipient } = await request('/check-phone', 'POST', { phone: el('search').value });
     setAccount(recipient.accountId); customers = [{ uid: recipient.uid, name: recipient.name, phone: el('search').value }];
-    el('status').textContent = 'Đã tìm thấy Zalo. Tích chọn người này để thêm vào nhóm.';
+    el('status').textContent = 'Đã tìm thấy Zalo. Bấm Kết bạn để gửi lời mời ngay.';
   }));
   el('add').addEventListener('click', () => run(async () => {
     const result = await request('/group-members', 'POST', { accountId, groupId: el('group').value, memberIds: [...selected] });

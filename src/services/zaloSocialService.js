@@ -50,6 +50,12 @@ async function searchCustomers(query) {
     return { accountId: session.accountId, customers };
 }
 
+async function inviteFriend({ accountId, uid }) {
+    if (!validId(accountId) || !validId(uid)) throw new zalo.ZaloActionError(400, 'Tra Zalo của khách trước khi kết bạn.');
+    const session = await sessionFor(accountId);
+    return require('./zaloFriendQueue').inviteNow(session, uid);
+}
+
 async function enqueueGroup({ accountId, groupId, memberIds }) {
     if (!validId(accountId) || !validId(groupId) || !Array.isArray(memberIds) ||
         !memberIds.length || memberIds.length > 20000 || memberIds.some(id => !validId(id))) {
@@ -196,4 +202,4 @@ async function processPending(session) {
     await require('./zaloCustomerProfileSync').processPending(session);
 }
 
-module.exports = { listFriends, searchCustomers, enqueueGroup, groupProgress, cancelGroup, receiveFriendRequest, processPending };
+module.exports = { inviteFriend, listFriends, searchCustomers, enqueueGroup, groupProgress, cancelGroup, receiveFriendRequest, processPending };

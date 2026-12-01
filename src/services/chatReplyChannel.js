@@ -7,7 +7,7 @@ async function getPreferredChannel(customerId, pageId) {
     let before;
     while (true) {
         const [rows] = await db.query(`SELECT CAST(id AS CHAR) AS id, channel, message, image, template_json FROM messaging
-            WHERE sender = ? AND recipient = ? AND is_echo = 0
+            WHERE sender = ? AND recipient = ? AND COALESCE(is_echo, 0) = 0
               AND (channel IN ('facebook','zalo') OR channel IS NULL)
               ${before ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT 25`,
             before ? [customerId, pageId, before] : [customerId, pageId]);

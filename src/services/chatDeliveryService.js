@@ -53,8 +53,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
         user, pageId: String(pageId), customerId: String(customerId),
         clientMessageId: isClientId(clientMessageId) ? clientMessageId : randomUUID()
     };
-    const directZalo = deliveryChannel === 'zalo';
-    const allowZalo = directZalo || orderConfirmation === '1' || zalo.isOrderConfirmation(message);
+    const allowZalo = true;
     let preferredChannel = 'facebook';
     let facebookRequired = false;
     let fallbackClaims = null;
@@ -182,24 +181,22 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
     }
 
     try {
+        preferredChannel = await getPreferredChannel(request.customerId, request.pageId);
         claims = await claimParts(request, names);
         for (const part of names) {
             const saved = claims[part];
             if (!saved.claimId) track(part, saved.state, saved.channel, saved.messid);
         }
 
-        preferredChannel = deliveryChannel === 'facebook' ? 'facebook'
-            : directZalo ? 'zalo' : await getPreferredChannel(request.customerId, request.pageId);
         const saved = await findParts({ ...request, clientIds: [request.clientMessageId] });
         const resumeFacebook = saved.some(part => part.requiredChannel === 'facebook');
         const alreadyDelivered = names.every(part => states[part]?.state === 'sent');
         const savedChannels = new Set(names.map(part => states[part]?.channel));
         if (resumeFacebook) {
             facebookRequired = true;
-        } else if (!directZalo && alreadyDelivered && savedChannels.size === 1) {
+        } else if (alreadyDelivered && savedChannels.size === 1) {
             preferredChannel = states[names[0]].channel || preferredChannel;
-        } else if (!directZalo && !names.some(isClaimed)) {
-            // Another request owns these parts; do not start a second channel.
+        } else if (!names.some(isClaimed)) {
         } else if (preferredChannel === 'zalo') {
             await sendZalo();
             const complete = (!file || zaloResult?.imageSent) && (!message || zaloResult?.textSent);

@@ -48,7 +48,7 @@ async function findMappedCustomer(session, uid) {
 }
 
 async function saveMessage(conn, { mid, customerId, pageId, text, image, timestamp, actor, isRead = 0, template = null }) {
-    await conn.query(
+    return conn.query(
         `INSERT IGNORE INTO messaging
             (messid, sender, recipient, message, image, time, timestamp, is_echo, sent_by_user_id, sent_by_username, isread, channel, template_json)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'zalo', ?)`,
@@ -269,14 +269,21 @@ async function receiveMessage(session, event) {
     const clientId = eventId(event.data?.cliMsgId);
     if (clientId && clientId !== '0' && clientId.length <= 62) ids.push('c:' + clientId);
     let mid;
+    let inserted = false;
     await withTransaction(async conn => {
         const receipt = await reactions.linkMessage(conn, session.accountId, uid, ids, keyFor(session.accountId, uid, msgId));
         mid = 'zalo:' + receipt.key;
-        await saveMessage(conn, { mid, customerId: customer.customer_id, pageId: customer.page_id,
+        const [saved] = await saveMessage(conn, { mid, customerId: customer.customer_id, pageId: customer.page_id,
             text, image, template, timestamp, isRead: receipt.isRead,
             actor: event.isSelf ? { id: null, username: 'Zalo' } : null });
+        inserted = saved.affectedRows > 0;
         await reactions.projectReactions(conn, session.accountId, uid, mid);
     });
+    if (inserted && !event.isSelf && text && template?.template_type !== 'zalo_system') {
+        await require('./commentService').tryInsertMessageAsComment(
+            customer.customer_id, uid, text, timestamp, customer.page_id,
+            require('../socket').getIo(), { channel: 'zalo', messageId: mid });
+    }
     if (template?.template_type === 'zalo_media') {
         await db.query(
             `UPDATE messaging SET message = ? WHERE messid = ? AND channel = 'zalo'

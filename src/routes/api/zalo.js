@@ -89,6 +89,7 @@ router.put('/friend-queue', route(async (req, res) => {
     return res.json({ success: true });
 }));
 router.post('/profile-sync', route(async (_req, res) => res.status(202).json(await require('../../services/zaloCustomerProfileSync').queueAll())));
+router.post('/friend-request', route(async (req, res) => res.json(await social.inviteFriend(req.body || {}))));
 router.get('/friends', route(async (_req, res) => res.json(await social.listFriends())));
 router.get('/customers', route(async (req, res) => res.json(await social.searchCustomers(req.query.q))));
 router.post('/group-members', route(async (req, res) => res.status(202).json(await social.enqueueGroup(req.body || {}))));

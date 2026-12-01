@@ -172,11 +172,11 @@ async function validateJob(session, job) {
     return valid;
 }
 
-async function checkStatus(session, job) {
-    if (!withinHours()) return deferUntilMorning(session, job);
+async function checkStatus(session, job, manual = false) {
+    if (!manual && !withinHours()) return deferUntilMorning(session, job);
     if (!await validateJob(session, job)) return;
     await event(session.accountId, job.job_key, 'Đang kiểm tra đã là bạn hoặc có lời mời đang chờ.');
-    if (!withinHours()) return deferUntilMorning(session, job);
+    if (!manual && !withinHours()) return deferUntilMorning(session, job);
     const status = await session.api.getFriendRequestStatus(job.uid);
     const raw = [status?.is_friend, status?.is_requested, status?.is_requesting];
     if (raw.some(value => ![0, 1, '0', '1'].includes(value))) throw new Error('Trạng thái kết bạn Zalo trả về không đầy đủ.');
@@ -200,21 +200,21 @@ async function hasInviteCapacity(session) {
     return false;
 }
 
-async function sendInvite(session, job, config) {
-    if (!withinHours()) return deferUntilMorning(session, job);
+async function sendInvite(session, job, config, manual = false) {
+    if (!manual && !withinHours()) return deferUntilMorning(session, job);
     if (!await validateJob(session, job)) return;
     if (!await hasInviteCapacity(session)) return finish(session, job, 'waiting', 'Chờ có chỗ trống cho lời mời kết bạn.', { stage: 'status', delay: 300 });
     const [reserve] = await db.query(`UPDATE gb_zalo_friend_queue_settings SET
         invite_count = IF(invite_day = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)), invite_count, 0) + 1,
         invite_day = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR))
-        WHERE account_id = ? AND enabled = 1 AND (paused_until IS NULL OR paused_until <= UTC_TIMESTAMP())`, [session.accountId]);
+        WHERE account_id = ? AND (enabled = 1 OR ? = 1) AND (paused_until IS NULL OR paused_until <= UTC_TIMESTAMP())`, [session.accountId, manual ? 1 : 0]);
     if (!reserve.affectedRows) return finish(session, job, 'waiting', 'Hàng chờ đang tạm dừng, chưa gửi lời mời.');
-    if (!withinHours()) return deferUntilMorning(session, job, true);
+    if (!manual && !withinHours()) return deferUntilMorning(session, job, true);
     await db.query('UPDATE gb_zalo_friend_queue SET invite_attempted_at = UTC_TIMESTAMP() WHERE account_id = ? AND job_key = ?', [session.accountId, job.job_key]);
     await event(session.accountId, job.job_key, 'Đang gửi lời mời kết bạn.');
     try {
         if (!await require('./zaloConnection').isSavedSessionCurrent(session)) throw new Error('Kết nối Zalo đã thay đổi.');
-        if (!withinHours()) return deferUntilMorning(session, job, true);
+        if (!manual && !withinHours()) return deferUntilMorning(session, job, true);
         await session.api.sendFriendRequest(greeting, job.uid);
         capacity.sent(session, job.uid);
         await finish(session, job, 'sent', 'Zalo đã nhận lời mời kết bạn. Chờ khách đồng ý.');
@@ -231,6 +231,55 @@ const limited = error => Number(error?.code) === 429 || /too many|rate.?limit|ca
 async function pauseForLimit(session, error) {
     await db.query('UPDATE gb_zalo_friend_queue_settings SET paused_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE) WHERE account_id = ?', [session.accountId]);
     await event(session.accountId, 'system', 'Zalo có dấu hiệu giới hạn. Tự nghỉ 30 phút: ' + details(error));
+}
+
+// Manual admin actions use the same lock, capacity and durable attempt marker
+// as the automatic worker. Clicking explicitly may run outside automatic hours.
+async function inviteNow(session, uid) {
+    const zalo = require('./zaloConnection');
+    if (!idOk(session?.accountId) || !idOk(uid) || uid === session.accountId) {
+        throw new zalo.ZaloActionError(400, 'Chọn tài khoản khách Zalo hợp lệ.');
+    }
+    const conn = await db.getConnection();
+    const lockName = 'gb_zalo_friend_' + createHash('sha256').update(session.accountId).digest('hex').slice(0, 32);
+    let locked = false;
+    let job;
+    try {
+        const [[lock]] = await conn.query('SELECT GET_LOCK(?, 0) AS acquired', [lockName]);
+        if (Number(lock.acquired) !== 1) throw new zalo.ZaloActionError(409, 'GB đang xử lý kết bạn. Vui lòng bấm lại sau vài giây.');
+        locked = true;
+        if (!await zalo.isSavedSessionCurrent(session)) throw new zalo.ZaloActionError(409, 'Kết nối Zalo đã thay đổi. Hãy tải lại.');
+        const config = await settings(session.accountId);
+        const [[pause]] = await db.query('SELECT account_id FROM gb_zalo_friend_queue_settings WHERE account_id = ? AND paused_until > UTC_TIMESTAMP()', [session.accountId]);
+        if (pause) throw new zalo.ZaloActionError(409, 'Zalo đang tạm nghỉ do giới hạn hoặc chờ kiểm tra số lời mời. Hãy thử lại sau.');
+        const [[existing]] = await db.query('SELECT * FROM gb_zalo_friend_queue WHERE account_id = ? AND uid = ? LIMIT 1', [session.accountId, uid]);
+        if (existing?.state === 'working') throw new zalo.ZaloActionError(409, 'Khách này đang được xử lý. Hãy chờ cập nhật trạng thái.');
+        job = existing || { job_key: 'u:' + uid, uid, stage: 'status' };
+        if (!existing) await db.query(`INSERT INTO gb_zalo_friend_queue (account_id, job_key, uid, stage, state, next_attempt_at, updated_at)
+            VALUES (?, ?, ?, 'status', 'waiting', UTC_TIMESTAMP(), UTC_TIMESTAMP())`, [session.accountId, job.job_key, uid]);
+        await db.query("UPDATE gb_zalo_friend_queue SET state = 'working', stage = 'status', lease_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 5 MINUTE), updated_at = UTC_TIMESTAMP() WHERE account_id = ? AND job_key = ?", [session.accountId, job.job_key]);
+        job.stage = 'status';
+        await event(session.accountId, job.job_key, 'Admin bấm kết bạn trực tiếp. Kiểm tra quan hệ trước khi gửi.');
+        const active = await checkStatus(session, job, true);
+        if (active?.stage === 'invite') await sendInvite(session, active, config, true);
+        const [[result]] = await db.query('SELECT state, last_error FROM gb_zalo_friend_queue WHERE account_id = ? AND job_key = ?', [session.accountId, job.job_key]);
+        const messages = { friends: 'Đã là bạn bè trên Zalo.', pending_request: 'Đã có lời mời kết bạn đang chờ.', sent: 'Đã gửi lời mời kết bạn. Chờ khách đồng ý.' };
+        if (!messages[result?.state]) {
+            const snapshot = capacity.status(session.accountId);
+            const reason = snapshot.count >= snapshot.limit ? 'Đã đủ ' + snapshot.limit + ' lời mời chưa được chấp nhận. Chưa thể gửi thêm.' : snapshot.error;
+            throw new zalo.ZaloActionError(409, result?.last_error || reason || 'Chưa gửi lời mời. Kiểm tra tiến độ kết bạn hoặc thử lại sau.');
+        }
+        return { accountId: session.accountId, uid, state: result.state, message: messages[result.state] };
+    } catch (error) {
+        if (job) await db.query(`UPDATE gb_zalo_friend_queue SET state = 'waiting', stage = 'status', lease_until = NULL,
+            next_attempt_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE), last_error = ?, updated_at = UTC_TIMESTAMP()
+            WHERE account_id = ? AND job_key = ? AND state = 'working'`, [details(error), session.accountId, job.job_key]);
+        if (limited(error)) await pauseForLimit(session, error);
+        throw error;
+    } finally {
+        try { if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [lockName]); }
+        finally { conn.release(); }
+    }
 }
 
 async function tick(session) {
@@ -339,4 +388,4 @@ async function friendAccepted(session, uid) {
     if (result.affectedRows) await event(session.accountId, job.job_key, 'Zalo thông báo đã trở thành bạn bè.');
 }
 
-module.exports = { enqueueUid, tick, progress, configure, retryFailed, friendAccepted };
+module.exports = { inviteNow, enqueueUid, tick, progress, configure, retryFailed, friendAccepted };

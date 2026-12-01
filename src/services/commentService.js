@@ -28,7 +28,7 @@ const getRecentCommentIdsFromDB = (userId, pageId) => {
     });
 };
 
-async function tryInsertMessageAsComment(khachhang, sender, text, timemess, pageid, io) {
+async function tryInsertMessageAsComment(khachhang, sender, text, timemess, pageid, io, options = {}) {
     try {
         const db = DBConnection.promise();
 
@@ -45,18 +45,23 @@ async function tryInsertMessageAsComment(khachhang, sender, text, timemess, page
         const cus = cusRows.length > 0 ? cusRows[0] : null;
         const fbname = cus ? (cus.fbname || 'Khách hàng') : 'Khách hàng';
 
-        const fakeCommentId = makeFakeCommentId(liveid, khachhang);
+        const channel = options.channel === 'zalo' ? 'zalo' : 'facebook';
+        const app = channel === 'zalo' ? 'Zalo' : 'Messenger';
+        const fakeCommentId = channel === 'zalo' && options.messageId
+            ? liveid + '_' + require('node:crypto').createHash('sha256').update(String(options.messageId)).digest('hex').slice(0, 32) + '_' + khachhang
+            : makeFakeCommentId(liveid, khachhang);
 
         const dateCreate = new Date().toLocaleString("en-US", { timeZone: "Asia/Saigon" });
 
         const sqlInsert = SqlString.format(
             `INSERT IGNORE INTO livecomment 
             (commentid, liveid, userid, name, message, chot, gia, timecomment, datecreate, luotin, count, app, pageid, realfbid, parent_id) 
-            VALUES (?, ?, ?, ?, ?, '', '', 0, ?, 0, 0, 'Messenger', ?, ?, '')`,
-            [fakeCommentId, liveid, khachhang, fbname, text || '', dateCreate, pageid, cus ? (cus.realfbid || '') : '']
+            VALUES (?, ?, ?, ?, ?, '', '', 0, ?, 0, 0, ?, ?, ?, '')`,
+            [fakeCommentId, liveid, khachhang, fbname, text || '', dateCreate, app, pageid, cus ? (cus.realfbid || '') : '']
         );
 
         const [insertResult] = await db.query(sqlInsert);
+        if (!insertResult.affectedRows) return;
         const idx = insertResult.insertId;
 
         const newCommentData = {
@@ -69,7 +74,9 @@ async function tryInsertMessageAsComment(khachhang, sender, text, timemess, page
             message: text || '',
             timelocal: dateCreate,
             customerInfo: cus || {},
-            fromMessenger: true
+            app,
+            channel,
+            fromMessenger: channel === 'facebook'
         };
 
         io.to(liveid).emit('new-comment', newCommentData);

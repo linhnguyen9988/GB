@@ -67,6 +67,10 @@ function OpenMessenger(pageid, realid) {
 function isFakeCommentId(id) {
     return !!id && (String(id).match(/_/g) || []).length !== 1;
 }
+const commentSourceById = new Map();
+function rememberCommentSource(id, source) {
+    if (id != null && source) commentSourceById.set(String(id), String(source).toLowerCase());
+}
 // Keep the stored comment untouched: printing and sorting use the original content.
 function renderCommentSource(data, type, row) {
     if (type === 'copy') {
@@ -79,6 +83,10 @@ function renderCommentSource(data, type, row) {
     if (type !== 'display') return data;
     const content = data == null ? '' : data;
     if (!row || !row[8]) return content;
+    const source = commentSourceById.get(String(row[8]));
+    if (source === 'zalo') {
+        return `<span class="comment-source-icon comment-source-zalo" role="img" title="Tin nhắn Zalo" aria-label="Tin nhắn Zalo">Z</span>${content}`;
+    }
     const messenger = isFakeCommentId(row[8]);
     const icon = messenger ? 'messenger' : 'facebook';
     const label = messenger ? 'Tin nhắn Messenger' : 'Bình luận Facebook';
@@ -251,6 +259,7 @@ async function LoadLive() {
                 for (i = 0; i < data.data.length; i++) {
                     var cmtidcol = t.column(8).data().toArray();
                     if (!cmtidcol.includes(data.data[i].commentid)) {
+                        rememberCommentSource(data.data[i].commentid, data.data[i].app);
                         var note = data.data[i].note;
                         if (note === undefined || note === null || note == 'null') {
                             note = '';
@@ -663,6 +672,7 @@ async function ScanComment(soluong) {
                 for (i = 0; i < data.data.length; i++) {
                     var cmtidcol = t.column(8).data().toArray();
                     if (!cmtidcol.includes(data.data[i].commentid)) {
+                        rememberCommentSource(data.data[i].commentid, data.data[i].app);
                         var note = data.data[i].note;
                         if (note === undefined || note === null || note == 'null') {
                             note = '';
@@ -821,6 +831,7 @@ socket.on('live-status', (data) => {
 });
 
 function AddLiveComment(data, backfill = false) {
+    rememberCommentSource(data.cmtid, data.channel || data.app);
     var t = $('#comment_table').DataTable();
     var cmtidcol = t.column(8).data().toArray();
     if (cmtidcol.some(id => String(id) === String(data.cmtid))) return;
