@@ -6,10 +6,7 @@ const { getPageToken } = require('./pageTokenService');
 const { toE164VN } = require('../utils/text');
 const { sendCustomerMessage } = require('./zaloCustomerChat');
 
-function suppressCustomerShipmentAlert(...reasons) {
-    return reasons.some(reason => typeof reason === 'string' &&
-        /phân sai|hàng chưa đến/.test(reason.normalize('NFC').toLowerCase().replace(/\s+/g, ' ')));
-}
+const { suppressCustomerShipmentAlert, buildShipmentAlertText } = require('./shipmentAlertContent');
 
 function isOutsideMessagingWindow(error) {
     const { code, error_subcode: subcode } = error.response?.data?.error || {};
@@ -18,6 +15,7 @@ function isOutsideMessagingWindow(error) {
 
 async function SendCanhBao(orderNumber, shipper_name, shipper_phone, cod, issue, carrier = 'Viettel Post') {
     const jt = carrier === 'J&T';
+    if (suppressCustomerShipmentAlert(issue)) return;
     try {
         const db = DBConnection.promise();
 
@@ -40,14 +38,7 @@ async function SendCanhBao(orderNumber, shipper_name, shipper_phone, cod, issue,
         const token = await getPageToken(pageId);
         const recipientId = orders[0].userid;
         const shipperPhoneE164 = toE164VN(shipper_phone);
-        const text = [
-            carrier,
-            ...(jt ? [`Mã vận đơn: ${orderNumber}`] : []),
-            `Tiền hàng: ${cod.toLocaleString(jt ? 'vi-VN' : undefined)}đ`,
-            `Trạng thái: ${issue}`,
-            ...(!jt || shipperPhoneE164 ? ['Xin hãy gọi bưu tá', `Số bưu tá: ${shipper_phone}`] : []),
-            `Nếu đã nhận hàng xin bỏ qua tin nhắn này.`
-        ].join('\n');
+        const text = buildShipmentAlertText(orderNumber, shipper_phone, cod, issue, carrier);
         const journeyUrl = `https://aodaigiabao.com/journey/${encodeURIComponent(orderNumber)}`;
 
         const buttons = [

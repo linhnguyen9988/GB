@@ -75,6 +75,8 @@ initWebRoutes(app);
 require('./services/zaloShipmentAlerts').start();
 require('./services/zaloCustomerChat').startListener();
 require('./services/facebookCustomerLabels').start();
+require('./services/bankReader').start();
+require('./services/chatPayments').start();
 
 if (BEHIND_PROXY) {
     const server = http.createServer(app);

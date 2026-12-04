@@ -72,7 +72,7 @@ module.exports = function registerViettelWebhook(router) {
             const order = rows[0];
             if (order && (!order.provider || order.provider === 'Viettel')) {
                 await zaloAlerts.enqueue(db, 'Viettel', orderNumber, status, statustext, {
-                    name: order.name, phone: order.phone, cod: data.MONEY_COLLECTION ?? order.cod, note: data.NOTE
+                    name: order.name, phone: order.phone, cod: data.MONEY_COLLECTION ?? order.cod, note: data.NOTE, shipper_phone: phone
                 });
             }
             if (dupRows.length > 0 && (order || !is1P1)) return res.sendStatus(200);
@@ -104,7 +104,7 @@ module.exports = function registerViettelWebhook(router) {
                         ]
                     );
                     await zaloAlerts.enqueue(db, 'Viettel', orderNumber, status, statustext, {
-                        name: base.name, phone: base.phone, cod: 0, note: data.NOTE
+                        name: base.name, phone: base.phone, cod: 0, note: data.NOTE, shipper_phone: phone
                     });
                     //console.log(`[1P1] Tạo đơn hoàn 1 phần mới: ${orderNumber} từ đơn gốc ${baseOrderNumber}`);
                 } else {

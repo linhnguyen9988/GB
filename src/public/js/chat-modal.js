@@ -178,6 +178,11 @@
     }
 
     messageModal = new bootstrap.Modal(messageModalEl);
+    window.GBChatPayments?.setup({
+      modalEl: messageModalEl,
+      getConversation: () => ({customerId: currentCustomerId, pageId: currentPageID, customerName: customerNameEl?.textContent}),
+      onSent: target => {if (inConversation(target.customerId, target.pageId)) void syncNewMessages();}
+    });
 
     const customerDetailButtons = messageModalEl.querySelectorAll('[data-message-customer-details]');
     let loadingCustomerDetails = false;

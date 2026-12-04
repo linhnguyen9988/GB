@@ -1,6 +1,7 @@
 'use strict';
 
 function submitShippingOrder(carrier, { button, payload, onCreated, successMessage }) {
+    if (button?.disabled) return;
     const jt = carrier === 'jt';
     const name = jt ? 'J&T' : 'Viettel';
     if (button) button.disabled = true;

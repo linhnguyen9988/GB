@@ -2,6 +2,7 @@
 const DBConnection = require("../../configs/DBConnection");
 const SqlString = require('sqlstring');
 const axios = require('axios');
+const { createWithPriceRecovery, isRejectedPrice } = require('../../services/viettelCreateOrder');
 const jwtAuth = require('../../middleware/jwtAuth');
 const { toViettelWeightGrams } = require('../../utils/viettelWeight');
 const shipping = require('../../services/shippingAccounts');
@@ -372,9 +373,9 @@ module.exports = function registerViettelRoutes(router) {
             }
             const { token, senderphone, cusid, groupaddressid } = account;
             const matuquan = CreateOrderID();
-            const apiUrl = 'https://partner.viettelpost.vn/v2/order/createOrder';
 
-            const response = await axios.post(apiUrl, {
+
+            const response = await createWithPriceRecovery(axios, {
                 "ORDER_NUMBER": matuquan,
                 "GROUPADDRESS_ID": groupaddressid,
                 "CUS_ID": cusid,
@@ -400,12 +401,14 @@ module.exports = function registerViettelRoutes(router) {
                 "IS_ADDRESS_NEW": false
             }, {
                 headers: { 'Content-Type': 'application/json', 'token': token }
-            });
+            }, preprocessForViettel);
 
             const body = response.data;
 
             if (body.error === true || body.status !== 200) {
-                return res.json({ error: body.message || 'Lỗi từ Viettel Post' });
+                return res.json({ error: isRejectedPrice(body)
+                    ? 'Viettel chưa tính được cước cho tuyến này với dịch vụ đang chọn. COD không bị thay đổi. Bạn có thể bấm lên đơn lại, không cần tải lại trang.'
+                    : body.message || 'Lỗi từ Viettel Post' });
             }
 
             const viettelOrder = body.data;

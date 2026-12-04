@@ -1,0 +1,66 @@
+<section data-panel="bank" hidden>
+  <link rel="stylesheet" href="/css/admin-bank-multibank.css?v=20261204-tabs">
+  <div class="bank-tabs" role="tablist" aria-label="Ngân hàng">
+    <button type="button" role="tab" data-bank-tab="mb" aria-selected="true">MB Bank</button>
+    <button type="button" role="tab" data-bank-tab="ocb" aria-selected="false" tabindex="-1">OCB</button>
+    <button type="button" role="tab" data-bank-tab="acb" aria-selected="false" tabindex="-1">ACB</button>
+    <button type="button" role="tab" data-bank-tab="techcombank" aria-selected="false" tabindex="-1">Techcombank</button>
+    <button type="button" role="tab" data-bank-tab="vietcombank" aria-selected="false" tabindex="-1">Vietcombank</button>
+  </div>
+
+  <div class="panel bank-panel bank-accounts-panel">
+    <div class="panel-head"><div class="panel-title"><svg class="icon"><use href="#i-wallet"/></svg><h2>Tài khoản <span data-bank-title>MB Bank</span> đang theo dõi</h2></div></div>
+    <div class="bank-account-list" data-bank-accounts></div>
+    <p class="bank-note" data-bank-account-message role="status" aria-live="polite"></p>
+    <details class="bank-account-add"><summary>+ Thêm tài khoản <span data-bank-title>MB Bank</span></summary>
+      <form class="bank-filters" data-bank-account-form autocomplete="off">
+        <input type="hidden" name="bank" value="mb">
+        <label>Tên gợi nhớ<input name="label" maxlength="80" required placeholder="Ví dụ: MB nhận tiền khách"></label>
+        <label>Số tài khoản<input name="accountNumber" inputmode="numeric" pattern="[0-9]{6,30}" maxlength="30" required></label>
+        <label>Tên đăng nhập<input name="username" maxlength="100" autocomplete="off" required></label>
+        <label>Mật khẩu<input type="password" name="password" maxlength="512" autocomplete="new-password" required></label>
+        <label data-vcb-browser hidden>Browser ID đã được VCB xác thực<input name="browserId" maxlength="32" pattern="[a-fA-F0-9]{32}" autocomplete="off"></label>
+        <button type="submit" class="primary">Thêm tài khoản</button>
+      </form>
+      <p class="bank-note muted">Dùng tài khoản cá nhân chính chủ. Thông tin đăng nhập được mã hóa trên server; bộ đọc chỉ xem giao dịch. Xóa tài khoản sẽ ngừng theo dõi, lịch sử đã lưu vẫn được giữ.</p>
+    </details>
+  </div>
+  <div class="panel bank-panel">
+    <div class="panel-head"><div class="panel-title"><svg class="icon"><use href="#i-wallet"/></svg><h2>Lịch sử giao dịch <span data-bank-title>MB Bank</span></h2></div><button type="button" data-bank-refresh><svg class="icon"><use href="#i-refresh"/></svg>Làm mới</button></div>
+    <p class="panel-sub" data-bank-message role="status" aria-live="polite">Chọn mục Ngân hàng để xem lịch sử.</p>
+    <form class="bank-filters" data-bank-filter>
+      <label>Từ ngày<input type="date" name="from" required value="<%= new Date(Date.parse(today + 'T00:00:00Z') - 6 * 86400000).toISOString().slice(0, 10) %>"></label>
+      <label>Đến ngày<input type="date" name="to" required value="<%= today %>"></label>
+      <label>Tài khoản<select name="account"><option value="">Tất cả tài khoản</option></select></label>
+      <label>Loại giao dịch<select name="direction"><option value="all">Tất cả</option><option value="in">Tiền vào</option><option value="out">Tiền ra</option></select></label>
+      <label class="bank-search">Tìm giao dịch<input type="search" name="q" maxlength="100" placeholder="Nội dung, mã giao dịch, số tiền…"></label>
+      <button type="submit" class="primary">Lọc</button>
+    </form>
+    <div class="bank-periods"><button type="button" data-bank-period="today">Hôm nay</button><button type="button" data-bank-period="yesterday">Hôm qua</button><button type="button" data-bank-period="week">7 ngày</button></div>
+    <div class="bank-totals">
+      <div><small>Giao dịch</small><strong data-bank-total="count">—</strong></div>
+      <div><small>Tổng tiền vào</small><strong class="bank-in" data-bank-total="moneyIn">—</strong></div>
+      <div><small>Tổng tiền ra</small><strong class="bank-out" data-bank-total="moneyOut">—</strong></div>
+      <div><small>Chênh lệch vào − ra</small><strong data-bank-total="difference">—</strong></div>
+    </div>
+    <p class="bank-note muted">Tổng theo bộ lọc · Giờ Việt Nam · Chênh lệch không phải số dư tài khoản. Chỉ hiển thị lịch sử bộ đọc đã lưu.</p>
+    <div class="table-scroll"><table class="bank-table"><thead><tr><th>Thời gian / tài khoản</th><th>Loại</th><th class="numeric">Số tiền</th><th>Nội dung / mã giao dịch</th></tr></thead><tbody data-bank-body><tr><td colspan="4" class="text-center muted py-4">Chưa tải dữ liệu.</td></tr></tbody></table></div>
+    <div class="panel-footer"><span data-bank-page>—</span><div class="d-flex gap-2"><button type="button" data-bank-prev disabled>Trước</button><button type="button" data-bank-next disabled>Sau</button></div></div>
+  </div>
+  <dialog class="bank-auth-dialog" data-bank-auth-modal>
+    <div class="bank-auth-head"><strong data-bank-auth-title>Đăng nhập ngân hàng</strong><button type="button" data-bank-auth-close aria-label="Đóng">×</button></div>
+    <p class="bank-note" data-bank-auth-message role="status"></p>
+    <form data-bank-login-form autocomplete="off">
+      <label>Tên đăng nhập mới (không đổi thì để trống)<input name="username" maxlength="100" autocomplete="off"></label>
+      <label>Mật khẩu mới (không đổi thì để trống)<input type="password" name="password" maxlength="512" autocomplete="new-password"></label>
+      <label data-bank-auth-browser hidden>Browser ID của trình duyệt đã được VCB xác thực<input name="browserId" maxlength="32" pattern="[a-fA-F0-9]{32}" autocomplete="off"></label>
+      <button type="submit" class="primary">Đăng nhập lại</button>
+    </form>
+    <form data-bank-verify-form hidden autocomplete="off">
+      <img data-bank-captcha alt="Ảnh xác thực của ngân hàng" hidden>
+      <label data-bank-verify-label>Mã xác thực<input name="value" maxlength="100" autocomplete="off" required></label>
+      <button type="submit" class="primary">Gửi mã xác thực</button>
+    </form>
+    <p class="bank-note muted">Xác thực đăng nhập chỉ dùng để đọc số dư và giao dịch. GB không thực hiện chuyển tiền.</p>
+  </dialog>
+</section>

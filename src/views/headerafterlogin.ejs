@@ -18,14 +18,14 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
   <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/chat.css?v=20261121-input-opening">
+  <link rel="stylesheet" href="/css/chat.css?v=20261204-chat-actions">
   <link rel="stylesheet" href="/css/pod-viewer.css">
   <link rel="stylesheet" href="/css/all.min.css">
   <link rel="stylesheet" href="/css/tw.css">
   <link rel="stylesheet" href="/css/label.css">
   <link rel="stylesheet" href="/css/pane.css">
   <script src="/js/bs5utils.js"></script>
-  <script src="/js/shipping-order-submit.js"></script>
+  <script src="/js/shipping-order-submit.js?v=20261203-itinerary"></script>
   <script src="/js/order-status.js?v=20261122-scanned-label"></script>
   <script src="/js/customer-detail-modal.js?v=20261121-avatar-page-fallback"></script>
   <script src="/js/pod-viewer.js" defer></script>
@@ -362,21 +362,52 @@
       success: function (data) { }
     })
   }
-  function OnUpdatePhone(userid) {
-    let phone = document.getElementById("phoneviettel").value;
-    if (!isNumeric(phone)) {
-      ShowAlertModal('Sai số điện thoại.')
+  function isValidVNCustomerPhone(value) {
+    var phone = String(value == null ? '' : value).trim();
+    return /^(?:03[2-9]|05[25689]|07[06789]|08[1-9]|09[0-46-9])[0-9]{7}$/.test(phone) || /^02[0-9]{9}$/.test(phone);
+  }
+
+  function updateQRPhoneState() {
+    var input = document.getElementById('phoneviettel');
+    if (!input) return false;
+    var phone = input.value.trim();
+    var valid = isValidVNCustomerPhone(phone);
+    var badge = document.getElementById('qr-phone-warning');
+    if (badge) {
+      badge.classList.toggle('d-none', valid);
+      badge.textContent = phone ? 'SĐT chưa đúng: di động 10 số theo đầu số VN; số bàn 11 số, bắt đầu 02.' : 'Khách chưa có số điện thoại.';
     }
+    input.setAttribute('aria-invalid', String(!valid));
+    var call = document.getElementById('qr-customer-call');
+    if (call) {
+      if (valid) call.setAttribute('href', 'tel:' + phone);
+      else call.removeAttribute('href');
+      call.setAttribute('aria-disabled', String(!valid));
+      call.classList.toggle('disabled', !valid);
+      call.tabIndex = valid ? 0 : -1;
+      call.title = valid ? 'Gọi ' + phone : 'Nhập số điện thoại hợp lệ để gọi';
+    }
+    if (!valid) clearQRDeliveryAddress();
+    return valid;
+  }
+
+  function OnUpdatePhone(userid) {
+    var input = document.getElementById('phoneviettel');
+    if (!updateQRPhoneState()) return;
+    var phone = input.value.trim();
     $.ajax({
-      url: "/onupdatephone",
-      method: "POST",
+      url: '/onupdatephone',
+      method: 'POST',
       data: { userid: userid, phone: phone },
-      dataType: "JSON",
-      success: function (data) {
-        removeOptions(document.getElementById('diachilendonviettel'));
-        FillDiaChiLenDon(document.getElementById("phoneviettel").value);
+      dataType: 'JSON',
+      success: function () {
+        if (!input.isConnected || document.getElementById('phoneviettel') !== input ||
+            input.value.trim() !== phone || String(window.userid) !== String(userid)) return;
+        phonex = phone;
+        updateQRPhoneState();
+        FillDiaChiLenDon(phone);
       }
-    })
+    });
   }
   function OnUpdateNote(userid) {
     $.ajax({
@@ -1013,8 +1044,29 @@
   let copiedText = '';
   let PageIDx = null;
 
+  function qrChotAddressText() {
+    function hasText(value) {
+      var text = String(value == null ? '' : value).trim();
+      return text.length > 5 && !/^(null|undefined)$/i.test(text);
+    }
+    var raw = document.getElementById('diachiviettel');
+    var select = document.getElementById('diachilendonviettel');
+    var phone = document.getElementById('phoneviettel');
+    var saved = select && !select.disabled && Array.from(select.options).some(function (option) {
+      return !option.disabled && option.value && hasText(option.dataset.address) &&
+        (!option.dataset.ownerUserId || option.dataset.ownerUserId === String(userid)) &&
+        (!option.dataset.ownerPhone || option.dataset.ownerPhone === String(phone ? phone.value : '').trim());
+    });
+    return (raw && hasText(raw.value)) || saved ? 'Em ship nha.' : 'Chị cho em xin địa chỉ gửi hàng nha.';
+  }
+
+  function refreshQRChotAddress(message) {
+    return String(message || '').replace(/(?:Em ship nha\.|Chị cho em xin địa chỉ gửi hàng nha\.)$/, qrChotAddressText());
+  }
+
   async function CopyMess() {
     try {
+      freeship = refreshQRChotAddress(freeship);
       await navigator.clipboard.writeText(freeship);
       window.copiedText = freeship;
     } catch (err) {
@@ -1028,6 +1080,7 @@
 
   async function CopyMess2() {
     try {
+      thuship = refreshQRChotAddress(thuship);
       await navigator.clipboard.writeText(thuship);
       window.copiedText = thuship;
     } catch (err) {
@@ -1361,8 +1414,8 @@
       ShowAlertModal('Địa chỉ chưa có dữ liệu J&T. Bấm + để validate địa chỉ mới.');
       return;
     }
-    if (phone.length != 10 && phone.substring(0, 2) != '02') {
-      ShowAlertModal('Sai SDT');
+    if (!updateQRPhoneState()) {
+      document.getElementById('phoneviettel').focus();
       return;
     }
     if (address.length < 5) {
@@ -1397,17 +1450,21 @@
 
   function PushViettelOrder() {
     var pushBtn = document.getElementById("pushviettelorder");
-    var phone = document.getElementById('phoneviettel').value;
+    var phone = document.getElementById('phoneviettel').value.trim();
     var add = document.getElementById("diachilendonviettel");
     var selectedOpt = add.options[add.selectedIndex];
-    if (!selectedOpt) return ShowAlertModal('Chưa có địa chỉ');
-    var address = selectedOpt.text.replace(/^[✅⚠️🔄❌]\s*/, '');
+    if (add.disabled || !selectedOpt || !selectedOpt.value || selectedOpt.disabled) return ShowAlertModal('Đang tải hoặc chưa có địa chỉ, vui lòng thử lại.');
+    if (selectedOpt.dataset.ownerUserId && (selectedOpt.dataset.ownerUserId !== String(userid) || selectedOpt.dataset.ownerPhone !== phone)) {
+      FillDiaChiLenDon(phone);
+      return ShowAlertModal('Thông tin khách vừa thay đổi, đang tải lại địa chỉ.');
+    }
+    var address = selectedOpt.dataset.address || selectedOpt.text.replace(/^[✅⚠️🔄❌]\s*/, '');
     var cod = document.getElementById("CODX").value;
     var kgInput = document.getElementById("SOKG");
     var kg = kgInput.value;
 
-    if (phone.length != 10 && phone.substring(0, 2) != '02') {
-      ShowAlertModal('Sai SDT');
+    if (!updateQRPhoneState()) {
+      document.getElementById('phoneviettel').focus();
       return;
     }
     if (address.length < 5) {
@@ -1439,20 +1496,59 @@
     }
     return splitStr.join(' ');
   }
+  var qrAddressSequence = 0;
+  var qrAddressRequest = null;
+  function clearQRDeliveryAddress() {
+    ++qrAddressSequence;
+    var request = qrAddressRequest;
+    qrAddressRequest = null;
+    if (request) request.abort();
+    var select = document.getElementById('diachilendonviettel');
+    if (select) {
+      select.innerHTML = '';
+      select.disabled = true;
+      select.onchange = null;
+    }
+  }
   function FillDiaChiLenDon(phone) {
     const select = document.getElementById('diachilendonviettel');
-    $.ajax({
+    if (!select) return;
+    const ownerUserId = String(userid);
+    const ownerPhone = String(phone || '').trim();
+    if (!isValidVNCustomerPhone(ownerPhone)) {
+      clearQRDeliveryAddress();
+      return;
+    }
+    const sequence = ++qrAddressSequence;
+    if (qrAddressRequest) qrAddressRequest.abort();
+    select.disabled = true;
+    select.innerHTML = '<option value="" disabled selected>Đang tải địa chỉ...</option>';
+    function isCurrent() {
+      return sequence === qrAddressSequence && select.isConnected &&
+        document.getElementById('diachilendonviettel') === select && String(userid) === ownerUserId &&
+        document.getElementById('phoneviettel')?.value.trim() === ownerPhone;
+    }
+    qrAddressRequest = $.ajax({
       url: "/getdiachilendon",
       method: "POST",
-      data: { phone: phone, userid: userid },
+      data: { phone: ownerPhone, userid: ownerUserId },
       dataType: "JSON",
       success: function (data) {
-        if (!select?.isConnected) return;
+        if (!isCurrent()) return;
+        select.innerHTML = '';
+        if (!Array.isArray(data?.data) || !data.data.length) {
+          select.innerHTML = '<option value="" disabled selected>Chưa có địa chỉ lên đơn</option>';
+          select.disabled = false;
+          return;
+        }
+        select.disabled = false;
 
         for (var i = 0; i < data.data.length; i++) {
           var item = data.data[i];
           var opt = document.createElement('option');
           opt.value = item.id;
+          opt.dataset.ownerUserId = ownerUserId;
+          opt.dataset.ownerPhone = ownerPhone;
           opt.text = (item.jtready ? '✅ ' : '⚠️ ') + item.address;
           opt.dataset.xa = item.xa || '';
           opt.dataset.huyen = item.huyen || '';
@@ -1479,6 +1575,11 @@
         select.onchange = function () {
           autoCheck(this.options[this.selectedIndex]);
         };
+      },
+      error: function (_, status) {
+        if (status === 'abort' || !isCurrent()) return;
+        select.disabled = false;
+        select.innerHTML = '<option value="" disabled selected>Lỗi tải địa chỉ, quét lại để thử</option>';
       }
     });
   }
@@ -1752,8 +1853,8 @@
     var diachi = titleCase(document.getElementById("diachiviettel").value.trim());
     var phone = document.getElementById("phoneviettel").value.trim();
 
-    if (phone.length !== 10 && !(phone.length === 11 && phone.startsWith("02"))) {
-      ShowAlertModal('Sai số điện thoại, kiểm tra lại');
+    if (!updateQRPhoneState()) {
+      document.getElementById('phoneviettel').focus();
       return;
     }
     if (diachi.length < 10) {
@@ -1761,12 +1862,15 @@
       return;
     }
 
+    const addressSelect = document.getElementById('diachilendonviettel');
     $.ajax({
       url: "/checkaddress",
       method: "POST",
       data: { name: fbnamex, phone: phone, diachi: diachi, khid: khid, userid: userid },
       dataType: "JSON",
       success: function (data) {
+        if (!addressSelect?.isConnected || document.getElementById('diachilendonviettel') !== addressSelect ||
+            document.getElementById('phoneviettel')?.value.trim() !== phone || String(window.userid) !== String(userid)) return;
         if (data.hasOwnProperty('error')) {
           ShowAlertModal(data.error);
           return;
@@ -1797,6 +1901,9 @@
         opt.dataset.jtready = data.jtready ? '1' : '0';
         opt.dataset.dbid = data.id || '';
 
+        opt.dataset.ownerUserId = String(userid);
+        opt.dataset.ownerPhone = phone;
+        select.disabled = false;
         select.appendChild(opt);
         select.value = opt.value;
 
@@ -1885,9 +1992,6 @@
           fbnamex = data.data[0].fbname;
           userid = data.data[0].userid;
           phonex = data.data[0].phone;
-          if (data.data[0].phone.length != 10 && data.data[0].phone.substring(0, 2) != '02') {
-            ShowAlertModal('Số điện thoại của khách bị sai, kiểm tra lại.')
-          }
           var buttonBusinessSuite = '';
           if (realid.length > 1) {
             buttonBusinessSuite = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[0].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank" class="btn btn-outline-primary" role="button">✉️</a>
@@ -1939,9 +2043,12 @@
               <select id="diachilendonviettel" class="form-select qr-select mb-2"></select>
 
               <div class="qr-section-label"><i class="bi bi-person-lines-fill"></i> Thông tin</div>
-              <div class="input-group mb-2">
-                <a href="tel:${data.data[0].phone}" class="btn btn-outline-success" role="button">📱</a>
-                <input type="text" id="phoneviettel" class="form-control" value="${data.data[0].phone}" onfocusout="OnUpdatePhone('${userid}')">
+              <div class="mb-2">
+                <div class="input-group mb-1">
+                  <a id="qr-customer-call" class="btn btn-outline-success disabled" role="button" aria-disabled="true" tabindex="-1" title="Nhập số điện thoại hợp lệ để gọi">📱</a>
+                  <input type="tel" inputmode="numeric" autocomplete="tel-national" id="phoneviettel" class="form-control" value="${akaEsc(data.data[0].phone || '')}" aria-describedby="qr-phone-warning" oninput="updateQRPhoneState()" onfocusout="OnUpdatePhone('${userid}')">
+                </div>
+                <span id="qr-phone-warning" class="badge d-none" role="status" style="background:#fff3cd;color:#664d03;border:1px solid #ffe69c;white-space:normal;text-align:left;line-height:1.4">Khách chưa có số điện thoại.</span>
               </div>
               <div class="input-group mb-2">
                 <span class="input-group-text qr-ig-icon"><i class="bi bi-tag-fill"></i></span>
@@ -1966,6 +2073,7 @@
             </div>
             `);
 
+          updateQRPhoneState();
           FillDiaChiLenDon(data.data[0].phone);
 
           var QR_DONHANG_DEFAULT_LIMIT = 5;
@@ -2096,10 +2204,7 @@
                     tong += count * sortedArr[a];
                     fmess += count + ' áo giá ' + sortedArr[a] + ' = ' + count * sortedArr[a] + '\r\n';
                   }
-                  var diachi = document.getElementById("diachiviettel") ? document.getElementById("diachiviettel").value.trim() : '';
-                  var diachiLenDon = document.getElementById("diachilendonviettel");
-                  var hasAddress = diachi.length > 5 || (diachiLenDon && diachiLenDon.options.length > 0);
-                  var addtext = hasAddress ? 'Em ship nha.' : 'Chị cho em xin địa chỉ gửi hàng nha.';
+                  var addtext = qrChotAddressText();
                   freeship = fmess + 'Miễn ship. Tổng ' + tong + '\r\n' + addtext;
                   thuship = fmess + 'Phí ship 20. Tổng ' + (tong + 20) + '\r\n' + addtext;
                   $('#qrresult').append(`<div class="qr-chot-summary"><i class="bi bi-check2-circle"></i> Chốt được: <strong>${tongchot}</strong> vải</div>`);
@@ -2303,11 +2408,14 @@
 
           <div class="modal-footer message-input-container">
             <div class="messenger-file-buttons">
-              <button id="btn-take-photo" class="btn btn-icon-messenger">
+              <button type="button" id="btn-take-photo" class="btn btn-icon-messenger" title="Chụp ảnh" aria-label="Chụp ảnh">
                 <i class="bi bi-camera"></i>
               </button>
-              <button id="btn-choose-file" class="btn btn-icon-messenger">
+              <button type="button" id="btn-choose-file" class="btn btn-icon-messenger" title="Chọn ảnh hoặc tệp" aria-label="Chọn ảnh hoặc tệp">
                 <i class="bi bi-image-fill"></i>
+              </button>
+              <button type="button" id="btn-send-payment-qr" class="btn btn-icon-messenger" title="Gửi QR thanh toán" aria-label="Gửi QR thanh toán">
+                <i class="bi bi-qr-code"></i>
               </button>
             </div>
 

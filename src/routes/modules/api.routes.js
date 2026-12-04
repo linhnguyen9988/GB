@@ -16,6 +16,7 @@ module.exports = function registerApiRoutes(app) {
     app.use('/api/admin', require('../../routes/api/admin'));
     app.use('/api/dashboard', apiDashboard);
     app.use('/api/messages', apiMessages);
+    app.use('/api/payments', require('../api/payments'));
     app.use('/api/livecomments', apiLivecomments);
     app.use('/api/customers', apiCustomers);
     app.use('/api/orders', apiOrders);

@@ -1,5 +1,5 @@
 <%- include('headerafterlogin'); -%>
-<link rel="stylesheet" href="/css/admin-dashboard.css?v=20261122-management">
+<link rel="stylesheet" href="/css/admin-dashboard.css?v=20261204-bank">
 <div class="admin-dashboard" data-today="<%= today %>" data-current-user="<%= user.id %>">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -22,6 +22,7 @@
 <button class="nav-item" data-view="tools"><svg class="icon"><use href="#i-adjust"/></svg>Công cụ</button>
 <button type="button" class="nav-item" data-view="weight"><svg class="icon"><use href="#i-adjust"/></svg>Cân nặng</button>
 <button type="button" class="nav-item" data-view="users"><svg class="icon"><use href="#i-user"/></svg>Tài khoản</button>
+<button type="button" class="nav-item" data-view="bank"><svg class="icon"><use href="#i-wallet"/></svg>Ngân hàng</button>
 <div class="sidebar-note">GB · Quản trị nội bộ<br><span style="font-size:10px">Giờ Việt Nam · GMT+7</span></div></nav>
 <main class="workspace"><div class="pagehead"><div><h1 id="page-title">Tổng quan quản trị</h1><p id="page-description">Đơn hàng, tiền thu hộ và vận hành trong một màn hình.</p></div><div class="date-actions"><button id="today">Hôm nay</button><button id="yesterday">Hôm qua</button><input aria-label="Ngày báo cáo" type="date" id="report-date" value="<%= today %>"><button id="refresh" aria-label="Làm mới"><svg class="icon" style="width:15px;height:15px"><use href="#i-refresh"/></svg></button></div></div>
 <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite">Đang tải số liệu…</p>
@@ -43,6 +44,7 @@
 <div class="shortcuts"><button type="button" class="shortcut" data-view="weight"><svg class="icon"><use href="#i-adjust"/></svg><span><strong>Đối chiếu cân nặng</strong><small>Ký gốc, ký hãng sửa và chênh lệch</small></span><span class="arrow">›</span></button><button class="shortcut" data-view="zalo"><svg class="icon"><use href="#i-chat"/></svg><span><strong>Chăm sóc qua Zalo</strong><small>Kết nối, nhóm cảnh báo và hàng chờ kết bạn</small></span><span class="arrow">›</span></button><button class="shortcut" data-view="shipping"><svg class="icon"><use href="#i-truck"/></svg><span><strong>Tài khoản vận chuyển</strong><small>Hãng mặc định, J&T và Viettel Post</small></span><span class="arrow">›</span></button></div>
 </section>
 
+<%- include('adminBank'); -%>
 <section data-panel="shipping" hidden>
   <div class="shipping-grid"><div><%- include('shippingAccounts'); -%></div><div>          <div class="card mt-3" id="viettelAccountPanel">
             <div class="card-body">
@@ -259,6 +261,7 @@
       </div>
     </div>
   </div>
-<script src="/js/admin-dashboard.js?v=20261122-remove-viewing"></script>
+<script src="/js/admin-dashboard.js?v=20261204-bank"></script>
 <script src="/js/admin-management.js?v=20261122-registration"></script>
+<script src="/js/admin-bank.js?v=20261204-multibank"></script>
 <%- include('footer'); -%>

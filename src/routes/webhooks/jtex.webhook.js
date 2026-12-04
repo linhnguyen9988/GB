@@ -119,7 +119,8 @@ async function storeFeedback(data) {
                 [billCode]
             );
             for (const [code, alert] of alerts) {
-                await zaloAlerts.enqueue(conn, 'J&T', billCode, code, alert.body, order);
+                if (alert.notifyCustomer) await zaloAlerts.enqueue(conn, 'J&T', billCode, code, alert.body,
+                    order && { ...order, shipper_phone: alert.phone });
             }
         }
         const notices = new Map();

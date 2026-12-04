@@ -137,7 +137,24 @@
     }).catch(function (e) { msg('🏆 ' + win.name + ' — ⚠️ Lỗi in tem: ' + e.message); });
   }
 
+  function refreshPlayerNames() {
+    if (spinning || !players.length) return;
+    var jq = window.jQuery;
+    if (!jq || !jq.fn.dataTable || !jq.fn.dataTable.isDataTable('#comment_table')) return;
+    var names = new Map();
+    jq('#comment_table').DataTable().rows().data().toArray().forEach(function (row) {
+      var name = String(row[26] || '').trim();
+      if (name) names.set(String(row[12]), name);
+    });
+    var changed = false;
+    players.forEach(function (player) {
+      var name = names.get(String(player.id));
+      if (name && name !== player.name) { player.name = name; changed = true; }
+    });
+    if (changed) { save(); sync(); }
+  }
   function render() {
+    refreshPlayerNames();
     $('lucky-n').textContent = players.length;
     var list = $('lucky-list'); list.innerHTML = '';
     players.forEach(function (p, i) {
@@ -194,7 +211,7 @@
     save(); render(); sync();
   };
 
-  window.LuckyToggle = function () { w.style.display = (w.style.display === 'block') ? 'none' : 'block'; };
+  window.LuckyToggle = function () { render(); w.style.display = (w.style.display === 'block') ? 'none' : 'block'; };
 
   $('lucky-x').onclick = function () { w.style.display = 'none'; };
   $('lucky-copy').onclick = function () {

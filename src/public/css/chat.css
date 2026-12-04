@@ -1210,3 +1210,22 @@ body.gb-chat-open {
 
 .zalo-reacting .message-content-wrapper { opacity: .75; }
 [data-channel="zalo"].message-row-messenger { touch-action: manipulation; }
+
+/* Compact camera, photo and payment actions. */
+.messenger-file-buttons {
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 2px;
+}
+.messenger-file-buttons > .btn-icon-messenger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+    margin: 0;
+    line-height: 1;
+}

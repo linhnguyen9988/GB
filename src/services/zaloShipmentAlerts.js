@@ -3,6 +3,7 @@
 const db = require('../configs/DBConnection');
 const zalo = require('./zaloConnection');
 const { getCarePath } = require('../utils/carePath');
+const { suppressCustomerShipmentAlert } = require('./shipmentAlertContent');
 
 const issueCodes = {
     'J&T': new Set([118, 120]),
@@ -15,6 +16,9 @@ function isIssue(carrier, statusCode) {
 
 async function enqueue(connection, carrier, billCode, statusCode, statusText, order) {
     if (!order || !isIssue(carrier, statusCode)) return;
+    if (suppressCustomerShipmentAlert(statusText, order.note)) return;
+    if (carrier === 'J&T' && !/từ chối|không liên lạc được/i.test(String(statusText || '').normalize('NFC'))) return;
+    if (carrier === 'Viettel' && /Áo dài Gia Bảo/i.test(String(order.note || ''))) return;
     await enqueueAlert(connection, carrier, billCode, statusCode, statusText, order);
 }
 
@@ -89,15 +93,24 @@ async function dispatchPending() {
             AND NOT (c.zalo_user_id <=> a.account_id AND c.shipment_group_id <=> a.group_id)`
     );
     const [jobs] = await db.query(
-        `SELECT id, bill_code, status_code, account_id, group_id, message FROM gb_zalo_group_shipment_alerts
+        `SELECT id, carrier, bill_code, status_code, account_id, group_id, message FROM gb_zalo_group_shipment_alerts
           WHERE state = 'pending' AND next_attempt_at <= UTC_TIMESTAMP()
           ORDER BY next_attempt_at, id LIMIT 4`
     );
     if (!jobs.length) return;
+    const eligibleJobs = [];
+    for (const job of jobs) {
+        // Apply the new filter to alerts queued before this release as well.
+        if (Number(job.status_code) !== 0 && (suppressCustomerShipmentAlert(job.message) ||
+            (job.carrier === 'J&T' && !/từ chối|không liên lạc được/i.test(job.message.normalize('NFC'))))) {
+            await db.query("UPDATE gb_zalo_group_shipment_alerts SET state = 'skipped' WHERE id = ? AND state = 'pending'", [job.id]);
+        } else eligibleJobs.push(job);
+    }
+    if (!eligibleJobs.length) return;
     const session = await zalo.openSavedSession(45000);
     if (!session) throw new zalo.ZaloActionError(409, 'Đang có cảnh báo chờ gửi. Kiểm tra kết nối Zalo trong trang quản trị.');
 
-    for (const job of jobs) {
+    for (const job of eligibleJobs) {
         const [claim] = await db.query(
             `UPDATE gb_zalo_group_shipment_alerts
                 SET state = 'sending', attempts = attempts + 1, started_at = UTC_TIMESTAMP()
@@ -120,7 +133,9 @@ async function dispatchPending() {
         let result;
         try {
             const carePath = getCarePath(job.bill_code);
-            const message = carePath ? job.message + '\n\nMở đơn trên GB:\nhttps://aodaigiabao.com' + carePath : job.message;
+            if (!carePath) throw new Error('Mã vận đơn không hợp lệ cho liên kết care.');
+            const link = 'https://aodaigiabao.com' + carePath;
+            const message = job.message + '\n\nMở đơn trên GB:\n' + link;
             result = await zalo.sendText(session, job.group_id, message, session.groupThread);
         } catch (error) {
             const rejected = error instanceof zalo.ZaloActionError && error.status === 422;
