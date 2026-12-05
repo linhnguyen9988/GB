@@ -47,14 +47,14 @@ async function findMappedCustomer(session, uid) {
     });
 }
 
-async function saveMessage(conn, { mid, customerId, pageId, text, image, timestamp, actor, isRead = 0, template = null }) {
+async function saveMessage(conn, { mid, customerId, pageId, text, image, timestamp, actor, isRead = 0, template = null, accountId, threadId }) {
     return conn.query(
         `INSERT IGNORE INTO messaging
-            (messid, sender, recipient, message, image, time, timestamp, is_echo, sent_by_user_id, sent_by_username, isread, channel, template_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'zalo', ?)`,
+            (messid, sender, recipient, message, image, time, timestamp, is_echo, sent_by_user_id, sent_by_username, isread, channel, template_json, zalo_account_id, zalo_thread_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'zalo', ?, ?, ?)`,
         [mid, actor ? pageId : customerId, actor ? customerId : pageId, text || null, image || null,
             new Date(timestamp).toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }), timestamp,
-            actor ? 1 : 0, actor?.id ?? null, actor?.username ?? null, isRead, template ? JSON.stringify(template) : null]
+            actor ? 1 : 0, actor?.id ?? null, actor?.username ?? null, isRead, template ? JSON.stringify(template) : null, accountId, threadId]
     );
 }
 
@@ -164,7 +164,7 @@ async function sendPart(session, uid, { customerId, pageId, clientMessageId, act
 ${link}` : text;
             const template = imageUrl ? { template_type: 'zalo_media',
                 attachments: [{ url: imageUrl, kind: 'image', stored: true }] } : null;
-            await saveMessage(conn, { mid, customerId, pageId, text: storedText,
+            await saveMessage(conn, { mid, customerId, pageId, accountId: session.accountId, threadId: uid, text: storedText,
                 image: imageUrl, timestamp: Date.now(), actor, isRead: receipt.isRead, template });
             await conn.query(
                 `UPDATE messaging SET message = COALESCE(?, message), image = COALESCE(?, image),
@@ -187,7 +187,7 @@ ${link}` : text;
     return 'sent';
 }
 
-async function sendCustomerMessage({ customerId, pageId, clientMessageId, actor, text, file, link }) {
+async function sendCustomerMessage({ customerId, pageId, clientMessageId, actor, text, file, link, expectedZaloAccountId }) {
     const result = { imageSent: false, textSent: false, uncertain: false };
     let finishOutgoing;
     try {
@@ -209,6 +209,7 @@ async function sendCustomerMessage({ customerId, pageId, clientMessageId, actor,
         }
         const session = await zalo.openSavedSession(90000);
         if (!session) throw new zalo.ZaloActionError(409, 'GB chưa kết nối tài khoản Zalo.');
+        if (expectedZaloAccountId && session.accountId !== expectedZaloAccountId) throw new zalo.ZaloActionError(409, 'Tài khoản Zalo đã thay đổi. Hãy mở lại hội thoại trước khi gửi.');
         const uid = await resolveCustomer(session, customerId, pageId);
         finishOutgoing = beginOutgoing(session.accountId, uid);
         const input = { customerId, pageId, clientMessageId, actor };
@@ -250,6 +251,7 @@ async function receiveMessage(session, event) {
     if (!await zalo.isSavedSessionCurrent(session)) return;
     const customer = await findMappedCustomer(session, uid);
     if (!customer) {
+        await require('./adminZaloChat').capture(session, event);
         if (debugReceive) console.info('[Tin nhắn Zalo] Chưa ghép được khách cho UID đuôi', uid.slice(-6));
         return;
     }
@@ -273,11 +275,14 @@ async function receiveMessage(session, event) {
     await withTransaction(async conn => {
         const receipt = await reactions.linkMessage(conn, session.accountId, uid, ids, keyFor(session.accountId, uid, msgId));
         mid = 'zalo:' + receipt.key;
-        const [saved] = await saveMessage(conn, { mid, customerId: customer.customer_id, pageId: customer.page_id,
+        const [saved] = await saveMessage(conn, { mid, accountId: session.accountId, threadId: uid, customerId: customer.customer_id, pageId: customer.page_id,
             text, image, template, timestamp, isRead: receipt.isRead,
             actor: event.isSelf ? { id: null, username: 'Zalo' } : null });
         inserted = saved.affectedRows > 0;
         await reactions.projectReactions(conn, session.accountId, uid, mid);
+    });
+    await require('./adminZaloChat').linked(session, uid, msgId, mid).catch(error => {
+        console.warn('[Zalo Chat] Chưa đối chiếu được tin đã liên kết:', error.code || error.name);
     });
     if (inserted && !event.isSelf && text && template?.template_type !== 'zalo_system') {
         await require('./commentService').tryInsertMessageAsComment(
@@ -313,10 +318,11 @@ async function receiveFriendEvent(session, event) {
     const uid = [event.threadId, event.data?.fromUid, event.data?.toUid, event.data]
         .map(eventId).find(id => id && id !== session.accountId);
     if (!uid) return;
+    if (Number(event.type) === 0) await require('./zaloFriendQueue').friendAccepted(session, uid);
+    else if ([2,3,4].includes(Number(event.type))) await require('./zaloFriendQueue').capacityChanged(session);
     const customer = await findMappedCustomer(session, uid);
     if (!customer) return;
     if (Number(event.type) === 0) {
-        await require('./zaloFriendQueue').friendAccepted(session, uid);
         const profiles = require('./zaloCustomerProfileSync');
         await profiles.enqueueWhere(db, 'k.zalo_account_id = ? AND k.zaloid = ?', [session.accountId, uid]);
         await profiles.wake(session.accountId, uid);
@@ -332,6 +338,7 @@ async function receiveFriendEvent(session, event) {
             [event.type, session.accountId, uid]);
         await saveMessage(conn, {
             mid: 'zalo:' + keyFor(session.accountId, uid, 'friend', randomUUID()),
+            accountId: session.accountId, threadId: uid,
             customerId: customer.customer_id, pageId: customer.page_id, text, timestamp: Date.now(),
             template: { template_type: 'zalo_system', text, event: Number(event.type) }
         });
@@ -365,6 +372,9 @@ async function receiveSeenMessages(session, events) {
     }
 }
 
+const listenerHealth = { state: 'starting', updatedAt: Date.now() };
+function updateListenerHealth(state) { listenerHealth.state = state; listenerHealth.updatedAt = Date.now(); }
+function getListenerHealth() { return { ...listenerHealth }; }
 function startListener() {
     let current;
     let busy = false;
@@ -395,8 +405,9 @@ function startListener() {
                 current = undefined;
             }
             if (!current) {
+                updateListenerHealth('connecting');
                 const session = await zalo.openSavedSession();
-                if (!session) return;
+                if (!session) { updateListenerHealth('waiting_session'); return; }
                 const listener = session.api.listener;
                 listener.on('message', event => receiveMessage(session, event).catch(error => {
                     console.warn('[Tin nhắn Zalo] Lỗi lưu tin đến:', error.code || error.name);
@@ -423,23 +434,27 @@ function startListener() {
                     console.warn('[Tin nhắn Zalo] Lỗi lưu trạng thái đã xem:', error.code || error.name);
                 }));
                 listener.on('connected', () => {
+                    updateListenerHealth('connected');
                     if (debugReceive) console.info('[Tin nhắn Zalo] Đã mở kết nối nhận tin cho tài khoản đuôi', session.accountId.slice(-6));
                 });
                 listener.on('error', error => {
                     if (debugReceive) console.warn('[Tin nhắn Zalo] Lỗi kết nối nhận tin:', error?.code || error?.name || 'WebSocket');
                 });
                 listener.on('closed', code => {
+                    updateListenerHealth('closed');
                     if (debugReceive) console.info('[Tin nhắn Zalo] Đã đóng kết nối nhận tin:', code);
                     if (current === session) current = undefined;
                 });
                 listener.start();
                 current = session;
+                updateListenerHealth('listening');
             }
             if (current) {
                 await social.processPending(current);
             }
             lastError = undefined;
         } catch (error) {
+            updateListenerHealth('error');
             const detail = require('./zaloErrorDetails').zaloErrorDetails(error);
             if (detail !== lastError) console.warn('[Tin nhắn Zalo] Lỗi kết nối hoặc xử lý hàng chờ:', detail);
             lastError = detail;
@@ -449,4 +464,4 @@ function startListener() {
     }, 10000).unref();
 }
 
-module.exports = { isOrderConfirmation, sendCustomerMessage, startListener };
+module.exports = { isOrderConfirmation, sendCustomerMessage, startListener, getListenerHealth };

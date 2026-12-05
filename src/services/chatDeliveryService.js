@@ -43,7 +43,12 @@ async function uploadAttachment(file, type, token) {
 }
 
 async function deliver({ user, customerId, pageId, message, file, attachmentType = 'image',
-    clientMessageId, deliveryChannel, orderConfirmation, mobile = false }) {
+    clientMessageId, deliveryChannel, orderConfirmation, mobile = false, expectedZaloAccountId }) {
+    if (expectedZaloAccountId !== undefined) {
+        if (typeof expectedZaloAccountId !== 'string' || !(expectedZaloAccountId === 'none' || /^\d{1,64}$/.test(expectedZaloAccountId))) return {status:400,body:{success:false,error:'Tài khoản Zalo không hợp lệ.'}};
+        const [[active]] = await db.query('SELECT zalo_user_id FROM gb_zalo_connection WHERE id=1');
+        if ((active?.zalo_user_id || 'none') !== expectedZaloAccountId) return {status:409,body:{success:false,error:'Tài khoản Zalo đã thay đổi. Hãy mở lại hội thoại trước khi gửi.'}};
+    }
     if (!customerId || !pageId) return { status: 400, body: { success: false, error: 'Thiếu khách hoặc Page.' } };
     if (!message && !file) return mobile
         ? { status: 200, body: { success: true, message: 'Không có nội dung để gửi.' } }
@@ -51,6 +56,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
 
     const request = {
         user, pageId: String(pageId), customerId: String(customerId),
+        expectedZaloAccountId,
         clientMessageId: isClientId(clientMessageId) ? clientMessageId : randomUUID()
     };
     const allowZalo = true;

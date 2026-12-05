@@ -50,6 +50,7 @@ const GBChatDelivery = (() => {
   async function send({ customerId, pageId, entry, channel, text, image }) {
     const form = new FormData();
     form.append('clientMessageId', entry.localId);
+    if (entry.expectedZaloAccountId) form.append('expectedZaloAccountId', entry.expectedZaloAccountId);
     form.append('customerId', customerId);
     form.append('currentPageID', pageId);
     if (entry.orderConfirmation) form.append('orderConfirmation', '1');

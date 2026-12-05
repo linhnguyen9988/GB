@@ -339,6 +339,9 @@ async function createJTOrder(input) {
     if (!xa) return { success: false, stage: 'validation', message: 'Chưa có xã/phường J&T. Vui lòng kiểm tra lại địa chỉ.' };
     if (!fbname || !phone || !address) return { success: false, message: 'Thiếu thông tin người nhận!' };
 
+    const problemReview = await require('./orderProblemGuard').check(input, actor, 'jt');
+    if (problemReview) return problemReview;
+
     const codStr = normalizeMoney(cod);
     const hasCod = Number(codStr) > 0;
     const goodsValue = hasCod ? codStr : '100000';

@@ -11,7 +11,7 @@ module.exports = function registerJtexRoutes(router) {
             console.error('Lỗi /pushorderjtex:', error.message);
             return res.status(500).json({ success: false, message: 'GB chưa xác nhận được kết quả. Kiểm tra đơn J&T trước khi gửi lại.' });
         }
-        if (!result.success) return res.json(result);
+        if (!result.success) return res.status(result.status || 200).json(result);
 
         try {
             const print = await dispatchJTLabel(result.txlogisticId, req.user.id);

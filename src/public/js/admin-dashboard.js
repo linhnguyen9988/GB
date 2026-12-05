@@ -419,6 +419,7 @@
     const titles = {
         overview: ['Tổng quan quản trị', 'Đơn hàng, tiền thu hộ và vận hành trong một màn hình.'],
         shipping: ['Vận chuyển', 'Tài khoản mặc định, thông tin người gửi và cấu hình lên đơn.'],
+        'zalo-chat': ['Zalo Chat', 'Trò chuyện với khách Zalo và xem lịch sử Messenger đã liên kết mã KH.'],
         zalo: ['Kết nối & chăm sóc Zalo', 'Đăng nhập, cảnh báo đơn hàng và hàng chờ kết bạn.'],
         bank: ['Lịch sử giao dịch ngân hàng', 'Giao dịch MB, tiền vào và tiền ra đã được đồng bộ.'],
         tools: ['Công cụ quản trị', 'Những tác vụ dùng khi cần, tách riêng khỏi số liệu vận hành.'],

@@ -1,6 +1,6 @@
 'use strict';
 const {randomInt} = require('node:crypto');
-const BANK_CODES = Object.freeze({mb:'MB',ocb:'OCB',acb:'ACB',techcombank:'TCB',vietcombank:'VCB'});
+const BANK_CODES = Object.freeze({mb:'MB',ocb:'OCB',acb:'ACB',techcombank:'TCB',vietcombank:'VCB',vietinbank:'ICB'});
 function generateCode() {
  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
  let code;

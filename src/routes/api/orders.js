@@ -215,6 +215,10 @@ router.post('/', auth, async (req, res) => {
     return res.status(400).json({ error: 'Danh sách đơn trống' });
 
   try {
+    for (const o of orders) {
+      const problemReview = await require('../../services/orderProblemGuard').check(o, req.user, 'draft');
+      if (problemReview) return res.status(problemReview.status).json(problemReview);
+    }
     const created = [];
     for (const o of orders) {
       const [result] = await db.query(
@@ -241,7 +245,7 @@ router.post('/push-jt', auth, async (req, res) => {
   const { createJTOrder, dispatchJTLabel } = require('../../services/jtExpressService');
   try {
     const result = await createJTOrder({ ...req.body, accountId: req.user.id, actor: req.user });
-    if (!result.success) return res.json(result);
+    if (!result.success) return res.status(result.status || 200).json(result);
 
     Promise.resolve().then(() => dispatchJTLabel(result.txlogisticId, req.user.id)).then(print => {
       if (!print.success) console.warn(`J&T ${result.order_code}: ${print.printStatus} — ${print.message}`);

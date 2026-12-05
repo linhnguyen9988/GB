@@ -354,6 +354,8 @@ module.exports = function registerViettelRoutes(router) {
     });
 
     router.post('/createorderviettel', jwtAuth, async function (req, res) {
+        const problemReview = await require('../../services/orderProblemGuard').check(req.body, req.user, 'viettel');
+        if (problemReview) return res.status(problemReview.status).json(problemReview);
         let { edit, fbname, address, phone, cod, kg, khid, userid, realfbid } = req.body;
         if (edit == 1) return res.json({ error: 'Chức năng sửa đơn đã chuyển sang /editorderviettel' });
         let kgreal = kg;

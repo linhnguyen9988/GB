@@ -4,6 +4,7 @@ const db = require('../../configs/DBConnection');
 const { requireAdmin } = require('../../middleware/jwtAuth');
 const { GetUserToken } = require('../../services/facebookService');
 router.use(requireAdmin);
+router.use('/zalo-chat', require('./adminZaloChat'));
 router.get('/bank-transactions', require('../../services/adminBankTransactions').list);
 router.get('/bank-accounts', require('../../services/adminBankTransactions').accountList);
 router.post('/bank-accounts', require('../../services/adminBankTransactions').addAccount);

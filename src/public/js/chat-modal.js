@@ -5,6 +5,8 @@
 
   let currentPageID = null;
   let currentCustomerId = null;
+  let currentExpectedZaloAccountId = null;
+  let chatClosing = false, queuedChatOpen = null;
   let currentImageFile = null;
   let customerNameEl = null;
   let customerAvatarEl = null;
@@ -122,11 +124,13 @@
   const retryingIds = new Set();
 
   let orderConfirmationDraft = false;
-  window.openMessageModalAndPaste = function (customerId, customerName, pageId, orderConfirmation = false) {
+  window.openMessageModalAndPaste = function (customerId, customerName, pageId, orderConfirmation = false, expectedZaloAccountId = null) {
     if (!messageModal || !customerId) {
       console.error('Lỗi: Modal hoặc ID khách hàng chưa được khởi tạo.');
       return;
     }
+    if (chatClosing) { queuedChatOpen = [customerId, customerName, pageId, orderConfirmation, expectedZaloAccountId]; return; }
+    currentExpectedZaloAccountId = expectedZaloAccountId;
     currentPageID = pageId;
     currentCustomerId = customerId;
     const careInbox = document.getElementById('care-chat-inbox');
@@ -262,6 +266,16 @@
       };
     }
 
+    function accountQuery() { return currentExpectedZaloAccountId === null ? '' : '&zaloAccountId=' + encodeURIComponent(currentExpectedZaloAccountId); }
+    function checkChatAccount(response) {
+      const id = response.headers.get('X-GB-Zalo-Account');
+      if (id !== null) {
+        if (currentExpectedZaloAccountId !== null && id !== currentExpectedZaloAccountId) { messageModal.hide(); return false; }
+        currentExpectedZaloAccountId = id;
+      }
+      return true;
+    }
+    const conversationPending = (customerId, pageId) => PendingMessages.getPending(customerId, pageId).filter(entry => entry.expectedZaloAccountId === currentExpectedZaloAccountId);
     const { renderMessage } = GBChatMessageView.create({ customerAvatarEl, pageIds: PAGE_IDS, jumpToQuotedMessage });
 
     let quoteContext = null;
@@ -320,8 +334,9 @@
       close.focus({ preventScroll: true });
       try {
         const query = new URLSearchParams({ around: mid });
-        const response = await fetch(`/api/messages/${encodeURIComponent(currentCustomerId)}?${query}`, { cache: 'no-store' });
+        const response = await fetch(`/api/messages/${encodeURIComponent(currentCustomerId)}?${query}${accountQuery()}`, { cache: 'no-store' });
         if (quoteContext?.panel !== panel || !isActiveChat(version)) return;
+        if (!checkChatAccount(response)) return;
         if (response.status === 404) {
           body.textContent = 'Không tìm thấy tin nhắn gốc.';
           return;
@@ -491,7 +506,7 @@
 
     function loadPendingMessagesFromStorage() {
       if (!currentCustomerId) return;
-      const pending = PendingMessages.getPending(currentCustomerId, currentPageID);
+      const pending = conversationPending(currentCustomerId, currentPageID);
       pending.forEach(async (entry) => {
         if (findMessageRowByLocalId(entry.localId)) return;
         const imageFile = pendingImageFiles.get(entry.localId) || null;
@@ -570,6 +585,7 @@
 
     async function submitPendingMessage(customerId, pageId, entry, channel) {
       const { localId } = entry;
+      if (entry.expectedZaloAccountId !== currentExpectedZaloAccountId) return;
       if (retryingIds.has(localId)) return;
       const row = findMessageRowByLocalId(localId);
       if (entry.facebookRequired) channel = 'facebook';
@@ -662,7 +678,7 @@
           pending.set(id, status);
           if (!oldestPendingId || numericId < oldestPendingId) oldestPendingId = numericId;
         }
-        const waiting = PendingMessages.getPending(history.customerId, history.pageId).slice(-20);
+        const waiting = conversationPending(history.customerId, history.pageId).slice(-20);
         const query = new URLSearchParams({
           afterId: String(history.cursor),
           zaloReadFromId: String(oldestPendingId),
@@ -671,8 +687,8 @@
           reactionMids: Array.from(modalMessagesContainer.querySelectorAll('[data-channel="zalo"][data-msg-id]'))
             .slice(-40).map(row => row.dataset.msgId).join(',')
         });
-        const response = await fetch('/api/messages/' + encodeURIComponent(history.customerId) + '?' + query, { cache: 'no-store' });
-        if (!response.ok || history !== syncHistory) return;
+        const response = await fetch('/api/messages/' + encodeURIComponent(history.customerId) + '?' + query + accountQuery(), { cache: 'no-store' });
+        if (history !== syncHistory || !checkChatAccount(response) || !response.ok) return;
         const { messages, readIds, deliveries = [], reactionUpdates = [] } = await response.json();
         if (history !== syncHistory) return;
         for (const update of reactionUpdates) updateMessageReactions(update.mid, update.reactions);
@@ -682,7 +698,7 @@
           states[result.part] = result.state;
           partStates.set(result.id, states);
           if (result.requiredChannel === 'facebook') {
-            const entry = PendingMessages.getPending(history.customerId, history.pageId).find(item => item.localId === result.id);
+            const entry = conversationPending(history.customerId, history.pageId).find(item => item.localId === result.id);
             if (entry) {
               entry.facebookRequired = true;
               entry.zaloRequired = false;
@@ -695,7 +711,7 @@
               localId: result.id, part: result.part, channel: result.channel, mid: result.messid, requiredChannel: result.requiredChannel });
           }
         }
-        for (const entry of PendingMessages.getPending(history.customerId, history.pageId)) {
+        for (const entry of conversationPending(history.customerId, history.pageId)) {
           if (!entry.uncertain || retryingIds.has(entry.localId)) continue;
           const states = partStates.get(entry.localId);
           if (!states) continue;
@@ -778,7 +794,8 @@
 
       try {
         const before = initial || !chatState.beforeId ? '' : '&beforeId=' + encodeURIComponent(chatState.beforeId);
-        const response = await fetch(`/api/messages/${encodeURIComponent(customerId)}?limit=${chatState.pageSize}${before}`, { cache: 'no-store' });
+        const response = await fetch(`/api/messages/${encodeURIComponent(customerId)}?limit=${chatState.pageSize}${before}${accountQuery()}`, { cache: 'no-store' });
+        if (!isActiveChat(version) || !checkChatAccount(response)) return;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const messages = await response.json();
         if (!isActiveChat(version)) return;
@@ -811,6 +828,7 @@
     loadMoreMessages = () => fetchHistory(!chatState.beforeId);
 
     async function sendMessage() {
+      if (currentExpectedZaloAccountId === null) return;
       const text = messageInput.value.trim();
       const image = currentImageFile;
       if (!text && !image) return;
@@ -821,6 +839,7 @@
       const latestIncoming = Array.from(modalMessagesContainer.querySelectorAll('.message-received-messenger')).at(-1);
       const entry = {
         preferredChannel: latestIncoming?.dataset.channel === 'zalo' ? 'zalo' : 'facebook',
+        expectedZaloAccountId: currentExpectedZaloAccountId,
         localId, pageId, message: text || null, hasImage: Boolean(image), fileType: image?.type, createdAt: Date.now(),
         orderConfirmation: Boolean(text) && (orderConfirmationDraft || /(?:^|\\n)\\s*Đơn hàng chị có\\s*:/iu.test(text.normalize('NFC')))
       };
@@ -1041,6 +1060,7 @@
       void loadConversation();
     });
 
+    messageModalEl.addEventListener('hide.bs.modal', () => { chatClosing = true; });
     messageModalEl.addEventListener('hidden.bs.modal', function () {
       document.body.classList.remove('gb-chat-open');
       chatScroll.reset();
@@ -1055,6 +1075,9 @@
       chatState.hasMoreMessages = true;
       chatState.beforeId = null;
       messageInput?.style.removeProperty('height');
+      chatClosing = false;
+      const queued = queuedChatOpen; queuedChatOpen = null;
+      if (queued) queueMicrotask(() => window.openMessageModalAndPaste(...queued));
     });
 
     function autoResizeInput() {
@@ -1117,6 +1140,7 @@
       updateAuditLabel(data);
     });
     socket.on('new-message', data => {
+      if (data.channel === 'zalo') { void syncNewMessages(); return; }
       addMessageToTop(data);
       if (String(data.sent_by_user_id) === String(window.CURRENT_USER_ID) &&
           PAGE_IDS.includes(String(data.senderId)) && data.part && data.client_message_id) {

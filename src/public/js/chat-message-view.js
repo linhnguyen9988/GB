@@ -63,7 +63,7 @@ const GBChatMessageView = (() => {
     return () => observer.disconnect();
   }
 
-  function create({ customerAvatarEl, pageIds, jumpToQuotedMessage }) {
+  function create({ customerAvatarEl, pageIds, jumpToQuotedMessage, bindZaloActions = true }) {
     function formatTimestamp(timestampString) {
       if (!timestampString) return '';
       const date = new Date(timestampString);
@@ -386,7 +386,7 @@ const GBChatMessageView = (() => {
         event.preventDefault();
         jumpToQuotedMessage(quote.dataset.quoteMid, quote);
       });
-      if (isZalo) GBChatZaloActions.bind(messageRow, msg);
+      if (isZalo && bindZaloActions) GBChatZaloActions.bind(messageRow, msg);
       return messageRow;
     }
 

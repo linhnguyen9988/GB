@@ -7,7 +7,7 @@ const upload = require('../../middleware/upload');
 const { GlobalPageID, GlobalPageID2 } = require('../../configs/constants');
 const { codeToEmoji } = require('../../utils/emoji');
 const { deliver } = require('../../services/chatDeliveryService');
-const { conversationMessageSql, conversationMessageParams } = require('../../services/chatSystemMessageFilter');
+const { conversationMessageSql, conversationMessageParams, activeZaloMessageSql } = require('../../services/chatSystemMessageFilter');
 const { findParts } = require('../../services/chatSendParts');
 const { attachReactionSummaries, zaloReactionUpdates } = require('../../services/reactionService');
 
@@ -30,14 +30,14 @@ module.exports = function registerMessagesRoutes(router) {
                 return res.status(400).json({ success: false, error: err.message });
             }
 
-            const { customerId, currentPageID, message, clientMessageId, deliveryChannel, orderConfirmation } = req.body;
+            const { customerId, currentPageID, message, clientMessageId, deliveryChannel, orderConfirmation, expectedZaloAccountId } = req.body;
             const file = req.file;
             const mimeType = file?.mimetype || (file && mime.lookup(file.originalname)) || '';
             const attachmentType = mimeType.startsWith('video/') ? 'video' : mimeType.startsWith('audio/') ? 'audio' : 'image';
             try {
                 const { status, body } = await deliver({
                     user: req.user, customerId, pageId: currentPageID, message, file,
-                    attachmentType, clientMessageId, deliveryChannel, orderConfirmation
+                    attachmentType, clientMessageId, deliveryChannel, orderConfirmation, expectedZaloAccountId
                 });
                 return res.status(status).json(body);
             } catch (error) {
@@ -103,6 +103,13 @@ ORDER BY t1.id DESC;
     });
 
     router.get('/api/messages/:customerId', async function (req, res) {
+        let activeAccount;
+        try { [[activeAccount]] = await DBConnection.query('SELECT zalo_user_id FROM gb_zalo_connection WHERE id=1'); }
+        catch (_) { return res.status(503).json({error:'Chưa xác minh được tài khoản Zalo.'}); }
+        const accountId = activeAccount?.zalo_user_id || 'none';
+        res.set('X-GB-Zalo-Account', accountId);
+        if (req.query.zaloAccountId !== undefined && req.query.zaloAccountId !== accountId) return res.status(409).json({error:'Tài khoản Zalo đã thay đổi.',accountChanged:true});
+        const activeZaloMessageSql = `(COALESCE(channel,'facebook') <> 'zalo' OR zalo_account_id COLLATE utf8mb4_unicode_ci = ${SqlString.escape(accountId)} COLLATE utf8mb4_unicode_ci)`;
         const customerId = req.params.customerId;
         if (!customerId) {
             return res.status(400).json({ error: 'Customer ID is required.' });
@@ -118,13 +125,13 @@ ORDER BY t1.id DESC;
             try {
                 const [[messages], [readRows], deliveries, reactionUpdates] = await Promise.all([
                     DBConnection.query(
-                        'SELECT *, CAST(id AS CHAR) AS history_cursor FROM messaging WHERE id > ? AND (sender = ? OR recipient = ?)' +
+                        'SELECT *, CAST(id AS CHAR) AS history_cursor FROM messaging WHERE id > ? AND (sender = ? OR recipient = ?) AND '+activeZaloMessageSql +
                         (afterId === undefined ? " AND channel = 'zalo'" : '') + ' ORDER BY id ASC LIMIT 50',
                         [cursor, customerId, customerId]
                     ),
                     zaloReadFromId && zaloReadFromId !== '0' ? DBConnection.query(
                         `SELECT CAST(id AS CHAR) AS id FROM messaging
-                         WHERE recipient = ? AND channel = 'zalo' AND is_echo = 1 AND isread = 1 AND id BETWEEN ? AND ?`,
+                         WHERE recipient = ? AND channel = 'zalo' AND is_echo = 1 AND isread = 1 AND id BETWEEN ? AND ? AND ${activeZaloMessageSql}`,
                         [customerId, zaloReadFromId, cursor]
                     ) : [[]],
                     req.user?.id && typeof pageId === 'string' && typeof pending === 'string' && pending.length <= 2020
@@ -145,7 +152,7 @@ ORDER BY t1.id DESC;
                 return res.status(400).json({ error: 'Mã tin nhắn không hợp lệ.' });
             }
             try {
-                const thread = 'FROM messaging WHERE (sender = ? OR recipient = ?)';
+                const thread = 'FROM messaging WHERE (sender = ? OR recipient = ?) AND '+activeZaloMessageSql;
                 const params = [customerId, customerId];
                 const [[target]] = await DBConnection.query(
                     'SELECT *, CAST(id AS CHAR) AS history_cursor ' + thread + ' AND messid = ? LIMIT 1',
@@ -174,7 +181,7 @@ ORDER BY t1.id DESC;
             limit = 50;
         }
         const queryMessages = SqlString.format(
-            'SELECT *, CAST(id AS CHAR) AS history_cursor FROM messaging WHERE (sender = ? OR recipient = ?)' +
+            'SELECT *, CAST(id AS CHAR) AS history_cursor FROM messaging WHERE (sender = ? OR recipient = ?) AND '+activeZaloMessageSql +
             (beforeId === undefined ? ' ORDER BY id DESC LIMIT ? OFFSET ?;' : ' AND id < ? ORDER BY id DESC LIMIT ?;'),
             beforeId === undefined ? [customerId, customerId, limit, offset] : [customerId, customerId, beforeId, limit]
         );

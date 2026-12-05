@@ -3,6 +3,7 @@
   <p class="small text-body-secondary">Ưu tiên khách nhắn Messenger gần nhất. Hàng chờ lưu trong DB, tiếp tục sau khi khởi động lại GB.</p>
   <p class="small mb-1">Giờ hoạt động: <strong>07:00 đến trước 23:00 (GMT+7)</strong>. Ngoài giờ tự nghỉ, hàng chờ được giữ lại.</p>
   <p data-fq-cadence class="small mb-2">Nghỉ 10–15 giây giữa hai khách. Đủ 10 khách nghỉ ngẫu nhiên 1–2 phút. Các bước trong một khách chạy liền nhau.</p>
+  <p class="small mb-2">Duy trì tối đa <strong>100 lời mời đang chờ</strong>; có chỗ trống sẽ tự bù theo nhịp gửi. Lời mời quá <strong>3 ngày</strong> chưa được chấp nhận sẽ được thu hồi, khách được đưa xuống cuối hàng chờ để mời lại sau.</p>
   <div class="d-flex gap-2 flex-wrap mt-2">
     <button data-fq-retry type="button" class="btn btn-outline-primary btn-sm" disabled>Thử lại các lượt tra lỗi</button>
     <button data-fq-toggle type="button" class="btn btn-outline-secondary btn-sm" disabled>Tạm dừng</button>
@@ -15,4 +16,4 @@
   <details class="small"><summary>10 kết quả gần đây và nhật ký từng khách</summary><div data-fq-recent class="mt-2"></div></details>
   <details class="small mt-2"><summary>Nhật ký hoạt động mới nhất</summary><div data-fq-events class="mt-2 text-break"></div></details>
 </section>
-<script src="/js/admin-zalo-friend-queue.js?v=20261121-pending-limit" defer></script>
+<script src="/js/admin-zalo-friend-queue.js?v=20261205-slot-10min" defer></script>

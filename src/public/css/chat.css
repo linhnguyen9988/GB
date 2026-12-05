@@ -581,7 +581,8 @@ body.gb-chat-open {
 
 .modal-footer.message-input-container {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: 8px;
     padding: 10px 15px;
     border-top: 1px solid #ddd;
@@ -594,7 +595,8 @@ body.gb-chat-open {
 }
 
 .input-with-button-wrapper {
-    flex-grow: 1; 
+    flex: 1 1 0;
+    min-width: 0; 
     position: relative;
     display: flex;
     align-items: flex-end;
@@ -1227,5 +1229,13 @@ body.gb-chat-open {
     height: 36px;
     padding: 6px;
     margin: 0;
+    line-height: 1;
+}
+
+/* Keep action glyphs centered without an inline font baseline offset. */
+#message-modal .messenger-file-buttons > .btn-icon-messenger > .bi {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     line-height: 1;
 }

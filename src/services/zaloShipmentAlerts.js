@@ -5,20 +5,10 @@ const zalo = require('./zaloConnection');
 const { getCarePath } = require('../utils/carePath');
 const { suppressCustomerShipmentAlert } = require('./shipmentAlertContent');
 
-const issueCodes = {
-    'J&T': new Set([118, 120]),
-    Viettel: new Set([102, 505, 506, 507])
-};
-
-function isIssue(carrier, statusCode) {
-    return issueCodes[carrier]?.has(statusCode) === true;
-}
+const {isIssue,shouldAlert}=require('./shipmentIssuePolicy');
 
 async function enqueue(connection, carrier, billCode, statusCode, statusText, order) {
-    if (!order || !isIssue(carrier, statusCode)) return;
-    if (suppressCustomerShipmentAlert(statusText, order.note)) return;
-    if (carrier === 'J&T' && !/từ chối|không liên lạc được/i.test(String(statusText || '').normalize('NFC'))) return;
-    if (carrier === 'Viettel' && /Áo dài Gia Bảo/i.test(String(order.note || ''))) return;
+    if (!shouldAlert(carrier,statusCode,statusText,order)) return;
     await enqueueAlert(connection, carrier, billCode, statusCode, statusText, order);
 }
 

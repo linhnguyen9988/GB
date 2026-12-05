@@ -6,7 +6,7 @@
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
     const money = value => new Intl.NumberFormat('vi-VN').format(value) + ' ₫';
     const dateTime = value => value ? new Date(value).toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh'}) : 'Chưa có';
-    const bankNames={mb:'MB Bank',ocb:'OCB',acb:'ACB',techcombank:'Techcombank',vietcombank:'Vietcombank'};
+    const bankNames={mb:'MB Bank',ocb:'OCB',acb:'ACB',techcombank:'Techcombank',vietcombank:'Vietcombank',vietinbank:'VietinBank'};
     let activeBank='mb',accountSequence=0;
     let active = false, page = 1, pages = 1, sequence = 0, controller, accountsBusy = false;
     function setStatus(text, danger = false) {

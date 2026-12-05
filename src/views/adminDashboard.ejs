@@ -19,6 +19,7 @@
 <button class="nav-item active" data-view="overview"><svg class="icon"><use href="#i-grid"/></svg>Tổng quan</button>
 <button class="nav-item" data-view="shipping"><svg class="icon"><use href="#i-truck"/></svg>Vận chuyển</button>
 <button class="nav-item" data-view="zalo"><svg class="icon"><use href="#i-chat"/></svg>Zalo</button>
+<button class="nav-item" data-view="zalo-chat"><svg class="icon"><use href="#i-chat"/></svg>Zalo Chat</button>
 <button class="nav-item" data-view="tools"><svg class="icon"><use href="#i-adjust"/></svg>Công cụ</button>
 <button type="button" class="nav-item" data-view="weight"><svg class="icon"><use href="#i-adjust"/></svg>Cân nặng</button>
 <button type="button" class="nav-item" data-view="users"><svg class="icon"><use href="#i-user"/></svg>Tài khoản</button>
@@ -100,6 +101,7 @@
             </div>
           </div></div></div>
 </section>
+<section data-panel="zalo-chat" hidden><%- include('adminZaloChat'); -%></section>
 <section data-panel="zalo" hidden><%- include('zaloConnection'); -%></section>
 <section data-panel="tools" hidden>
   <div class="form-grid">
@@ -261,7 +263,7 @@
       </div>
     </div>
   </div>
-<script src="/js/admin-dashboard.js?v=20261204-bank"></script>
+<script src="/js/admin-dashboard.js?v=20261205-zalo-chat"></script>
 <script src="/js/admin-management.js?v=20261122-registration"></script>
-<script src="/js/admin-bank.js?v=20261204-multibank"></script>
+<script src="/js/admin-bank.js?v=20261204-vietinbank"></script>
 <%- include('footer'); -%>
