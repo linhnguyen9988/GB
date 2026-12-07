@@ -260,7 +260,8 @@ async function receiveMessage(session, event) {
         try { normalizedContent = await resolveSticker(session, content); }
         catch (error) { console.warn('[Sticker Zalo] Không lấy được chi tiết:', error.code || error.name); }
     }
-    const { text, image, template } = readZaloContent(msgType, normalizedContent);
+    const { text, image, template } = readZaloContent(msgType, normalizedContent,
+        { ...(event.data || {}), isSelf: Boolean(event.isSelf) }, customer.fbname || customer.phone || '');
     // friend_event already records the centered system notice. Zalo may also
     // emit the same notice through its message stream, including the GB alias.
     if (!event.isSelf && !image && !template &&

@@ -14,9 +14,9 @@ async function list(query={}){
  const [page]=await db.query(`SELECT uid,display_name,avatar,last_at,last_text FROM gb_admin_zalo_threads t WHERE t.account_id=? AND t.is_friend=1 AND (?='' OR t.uid LIKE CONCAT('%',?,'%') OR t.display_name LIKE CONCAT('%',?,'%') OR EXISTS (SELECT 1 FROM khachhang ks WHERE ks.zalo_account_id=t.account_id AND ks.zaloid=t.uid AND (ks.userid LIKE CONCAT('%',?,'%') OR ks.phone LIKE CONCAT('%',?,'%') OR ks.fbname LIKE CONCAT('%',?,'%') OR CONCAT('KH',ks.id) LIKE CONCAT('%',?,'%')))) ORDER BY t.last_at DESC,t.uid LIMIT ?,?`,[id,q,q,q,q,q,q,q,offset,limit]);
  const uids=page.map(r=>r.uid);const [linkedRows]=uids.length?await db.query('SELECT CAST(id AS CHAR) khid,userid,pageid,fbname,phone,zalo_phone,zaloid uid FROM khachhang WHERE zalo_account_id=? AND zaloid IN (?) ORDER BY zalo_linked_at DESC,id DESC',[id,uids]):[[]];
  const threads=new Map(page.map(r=>[r.uid,{uid:r.uid,name:r.display_name||'Người dùng Zalo',avatar:r.avatar||'',lastAt:Number(r.last_at)||0,lastText:r.last_text||'',channel:'zalo',links:[]}]));for(const r of linkedRows){const item=threads.get(r.uid);if(item&&isLinked(r))item.links.push({khid:r.khid,customerId:String(r.userid),pageId:String(r.pageid),name:r.fbname||'',phone:r.phone||''});}
- console.warn('[ZaloChatTiming] page+links',Date.now()-__timing);
+ //console.warn('[ZaloChatTiming] page+links',Date.now()-__timing);
  const [[totalRow]]=await db.query(`SELECT COUNT(*) total FROM gb_admin_zalo_threads t WHERE t.account_id=? AND t.is_friend=1 AND (?='' OR t.uid LIKE CONCAT('%',?,'%') OR t.display_name LIKE CONCAT('%',?,'%') OR EXISTS (SELECT 1 FROM khachhang ks WHERE ks.zalo_account_id=t.account_id AND ks.zaloid=t.uid AND (ks.userid LIKE CONCAT('%',?,'%') OR ks.phone LIKE CONCAT('%',?,'%') OR ks.fbname LIKE CONCAT('%',?,'%') OR CONCAT('KH',ks.id) LIKE CONCAT('%',?,'%'))))`,[id,q,q,q,q,q,q,q]);
- console.warn('[ZaloChatTiming] total',Date.now()-__timing);
+ //console.warn('[ZaloChatTiming] total',Date.now()-__timing);
  return {success:true,accountId:id,accountName:identity.display_name||'Zalo',threads:[...threads.values()],hasMore:offset+threads.size<Number(totalRow.total),total:Number(totalRow.total)};
 }
 async function history(uid,query={}){

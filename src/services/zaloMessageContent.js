@@ -23,8 +23,73 @@ function mediaUrl(value) {
     } catch (_) { return null; }
 }
 
-function readZaloContent(msgType, content) {
-    const kind = mediaTypes[msgType];
+function readSystemNotice(msgType, content, eventData = null, peerName = '') {
+  const object = asObject(content);
+  const params = asObject(object?.params);
+  const event = asObject(eventData) || {};
+  const eventParams = asObject(event?.params);
+  const parts = [
+    typeof content === 'string' ? content : '',
+    object?.title, object?.description, object?.desc, object?.text, object?.message,
+    params?.title, params?.description, params?.text,
+    event?.title, event?.description, event?.desc, event?.text, event?.message,
+    eventParams?.title, eventParams?.description, eventParams?.text
+  ].filter(value => typeof value === 'string');
+  const raw = parts.join(' ').normalize('NFC').replace(/\s+/gu, ' ').trim();
+  const normalized = raw.toLocaleLowerCase('vi-VN');
+  const isCall = normalized.includes('cuộc gọi') || normalized.includes('cuoc goi');
+  const isBubbleHandler = normalized.includes('sendbubblemessage') || String(msgType || '').toLowerCase().includes('sendbubblemessage');
+  if (!isCall && !isBubbleHandler) return null;
+
+  const sources = [object, params, asObject(object?.call), event, eventParams,
+    asObject(event?.call), asObject(event?.callInfo)].filter(Boolean);
+  const pick = keys => {
+    for (const source of sources) for (const key of keys) {
+      const value = source[key];
+      if (value !== undefined && value !== null && value !== '') return value;
+    }
+    return null;
+  };
+  const durationMsRaw = pick(['callDurationMs', 'durationMs', 'talkTimeMs']);
+  const secondsRaw = pick(['durationSeconds', 'callDurationSeconds', 'talkTimeSeconds']);
+  const durationRawValue = pick(['callDuration', 'duration', 'talkTime', 'call_time']);
+  const durationMs = durationMsRaw == null ? NaN : Number(durationMsRaw);
+  const durationText = typeof durationRawValue === 'string' ? durationRawValue.trim() : '';
+  const durationParts = durationText.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  const secondsValue = secondsRaw == null ? NaN : Number(secondsRaw);
+  const durationRaw = durationRawValue == null ? NaN : Number(durationRawValue);
+  const durationSeconds = Number.isFinite(durationMs) && durationMs >= 0
+    ? Math.round(durationMs / 1000)
+    : Number.isFinite(secondsValue) && secondsValue >= 0
+      ? Math.round(secondsValue)
+      : durationParts
+        ? Number(durationParts[1] || 0) * 3600 + Number(durationParts[2]) * 60 + Number(durationParts[3])
+        : Number.isFinite(durationRaw) && durationRaw >= 0 ? Math.round(durationRaw) : null;
+
+  const statusRaw = String(pick(['callStatus', 'status', 'result', 'state', 'eventName']) || '').toLowerCase();
+  const missedFlag = pick(['isMissed', 'missed', 'noAnswer']);
+  const answeredFlag = pick(['isAnswered', 'answered', 'connected']);
+  const isMissed = missedFlag === true || missedFlag === 1 || missedFlag === 'true'
+    || /miss|no.?answer|timeout|declin|reject|nhỡ|không nghe/i.test(statusRaw);
+  const isAnswered = !isMissed && (answeredFlag === true || answeredFlag === 1 || answeredFlag === 'true'
+    || /answer|connect|complete|endcall|success|đã nghe/i.test(statusRaw));
+  const typeRaw = String(pick(['callType', 'mediaType', 'mode']) || '').toLowerCase();
+  const callType = /video|hình|[23]/.test(typeRaw) ? 'video' : /voice|audio|thoại|1/.test(typeRaw) ? 'voice' : null;
+
+  return { text: 'Cuộc gọi', image: null, template: {
+    template_type: 'zalo_system', kind: 'call', call: {
+      peerName: typeof peerName === 'string' ? peerName.slice(0, 120) : '',
+      direction: event?.isSelf ? 'outgoing' : 'incoming',
+      status: isMissed ? 'missed' : isAnswered ? 'answered' : 'unknown',
+      durationSeconds, callType
+    }
+  } };
+}
+
+function readZaloContent(msgType, content, eventData = null, peerName = '') {
+  const systemNotice = readSystemNotice(msgType, content, eventData, peerName);
+  if (systemNotice) return systemNotice;
+  const kind = mediaTypes[msgType];
     const data = asObject(content);
     if (!kind) {
         if (typeof content === 'string') return { text: content.slice(0, 8000), image: null, template: null };
@@ -68,4 +133,4 @@ function readZaloContent(msgType, content) {
     };
 }
 
-module.exports = { readZaloContent };
+module.exports = { readZaloContent, readSystemNotice };

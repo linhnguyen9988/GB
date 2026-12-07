@@ -217,6 +217,19 @@ const GBChatMessageView = (() => {
       if (isZalo && template?.template_type === 'zalo_system') {
         return GBChatZaloView.createSystemMessage(msg, template, customerAvatarEl.src);
       }
+      // Legacy Zalo call rows were saved as two plain-text lines instead of a
+      // system template. Normalize them when rendering so old history is readable.
+      const legacyCall = isZalo && !template && !msg.image && typeof msg.message === 'string'
+        && /^\s*sendBubbleMessage\s*(?:\r?\n)+\s*Cuộc gọi(?:\s+(?:thoại|video))?\b/iu.test(msg.message);
+      if (legacyCall) {
+        const peerName = String(msg.fbname || document.getElementById('customer-name')?.textContent || '').trim();
+        const legacyTemplate = { template_type: 'zalo_system', kind: 'call', text: 'Cuộc gọi', call: {
+          peerName,
+          direction: Number(msg.is_echo) ? 'outgoing' : 'incoming',
+          status: 'unknown', durationSeconds: null, callType: null
+        } };
+        return GBChatZaloView.createSystemMessage(msg, legacyTemplate, customerAvatarEl.src);
+      }
       if (isZalo && !Number(msg.is_echo) && !msg.image && !template &&
           GBZaloSystemNotice.isFriendAdded(msg.message, msg.fbname || document.getElementById('customer-name')?.textContent)) {
         // Keep the old row's identity/cursor for history and polling, without

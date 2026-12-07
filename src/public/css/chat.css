@@ -1210,6 +1210,35 @@ body.gb-chat-open {
     border-radius: 50%;
 }
 
+/* Call events follow Zalo's normal incoming/outgoing bubble layout. */
+.message-row-messenger.zalo-call-row {
+    align-self: stretch;
+    display: flex;
+    max-width: none;
+    margin: 8px 0;
+}
+.zalo-call-row .zalo-call-card {
+    box-sizing: border-box;
+    width: min(420px, 78%);
+    padding: 12px 16px;
+    border: 1px solid #b9d7e1;
+    border-radius: 17px;
+    color: #212529;
+    text-align: left;
+}
+.zalo-call-row.message-received-messenger .zalo-call-card { background: #fff; }
+.zalo-call-row.message-sent-messenger .zalo-call-card { background: #d1effa; }
+.zalo-call-row .zalo-call-heading { font-size: 15px; font-weight: 700; line-height: 1.35; }
+.zalo-call-row .zalo-call-detail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+    color: #70777c;
+    font-size: 14px;
+}
+.zalo-call-row .zalo-call-duration { margin-left: auto; font-variant-numeric: tabular-nums; }
+
 .zalo-reacting .message-content-wrapper { opacity: .75; }
 [data-channel="zalo"].message-row-messenger { touch-action: manipulation; }
 
