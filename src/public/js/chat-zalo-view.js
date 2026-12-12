@@ -78,48 +78,26 @@ const GBChatZaloView = (() => {
     const text = document.createElement('span');
     const event = Number(template.event);
     const eventName = String(template.kind || '').toLowerCase();
-    const fallback = {
-      0: name => name ? `Bạn và ${name} đã trở thành bạn bè` : 'Hai bạn đã trở thành bạn bè',
-      1: name => name ? `Bạn và ${name} không còn là bạn bè` : 'Hai bạn đã không còn là bạn bè',
-      2: name => name ? `Bạn đã gửi lời mời kết bạn đến ${name}` : 'Bạn đã gửi lời mời kết bạn',
-      3: name => name ? `Bạn đã thu hồi lời mời kết bạn với ${name}` : 'Lời mời kết bạn đã được thu hồi',
-      4: name => name ? `Lời mời kết bạn của ${name} đã bị từ chối` : 'Lời mời kết bạn đã bị từ chối',
-      6: name => name ? `Bạn đã chặn ${name}` : 'Bạn đã chặn khách',
-      7: name => name ? `Bạn đã bỏ chặn ${name}` : 'Bạn đã bỏ chặn khách',
-      8: name => name ? `Bạn đã chặn cuộc gọi từ ${name}` : 'Bạn đã chặn cuộc gọi từ khách',
-      9: name => name ? `Bạn đã bỏ chặn cuộc gọi từ ${name}` : 'Bạn đã bỏ chặn cuộc gọi từ khách'
-    };
     const storedText = template.text || msg.message || '';
-    // New rows use canonical labels above; normalize older rows at render time
-    // too, while retaining the person's name when it was stored in the text.
-    const oldName = {
-      0: /^Bạn vừa kết bạn với\s+(.+)$/u,
-      1: /^Bạn và\s+(.+?)\s+không còn là bạn bè$/u,
-      2: /^(?:Bạn đã gửi lời mời kết bạn tới\s+(.+)|(.+?)\s+đã gửi lời mời kết bạn)$/u,
-      3: /^Lời mời kết bạn với\s+(.+?)\s+đã được thu hồi$/u,
-      4: /^Lời mời kết bạn với\s+(.+?)\s+đã bị từ chối$/u
-    };
     let displayText = storedText;
-    if (fallback[event]) {
-      const match = oldName[event]?.exec(storedText);
-      const name = (match?.[1] || match?.[2] || '').trim();
-      displayText = event === 2 && match?.[2]
-        ? `${name} đã gửi lời mời kết bạn`
-        : fallback[event](name);
-    } else if (eventName === 'call') {
+    if (eventName === 'call') {
       const call = template.call && typeof template.call === 'object' ? template.call : {};
-      const statusLabel = call.status === 'missed' ? 'Cuộc gọi nhỡ' : call.status === 'answered' ? 'Cuộc gọi đã kết thúc' : 'Cuộc gọi';
-      displayText = statusLabel;
+      displayText = call.status === 'missed' ? 'Cuộc gọi nhỡ' : call.status === 'answered' ? 'Cuộc gọi đã kết thúc' : 'Cuộc gọi';
       if (call.durationSeconds != null && Number.isFinite(Number(call.durationSeconds)) && Number(call.durationSeconds) >= 0) {
         const seconds = Math.floor(Number(call.durationSeconds));
-        const duration = seconds >= 3600
-          ? String(Math.floor(seconds / 3600)).padStart(2, '0') + ':' + String(Math.floor(seconds % 3600 / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
-          : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-        displayText += ' · ' + duration;
+        displayText += ' · ' + (seconds >= 3600
+          ? `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+          : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
       }
     } else if (/^sendBubbleMessage$/iu.test(storedText.trim())) {
       displayText = 'Cuộc gọi';
     }
+    const friendLabels = {
+      0: 'Đã kết bạn', 1: 'Đã hủy kết bạn', 2: 'Đã gửi lời mời kết bạn',
+      3: 'Đã thu hồi lời mời', 4: 'Lời mời bị từ chối', 6: 'Đã chặn',
+      7: 'Đã bỏ chặn', 8: 'Đã chặn cuộc gọi', 9: 'Đã bỏ chặn cuộc gọi'
+    };
+    if (Object.prototype.hasOwnProperty.call(friendLabels, event)) displayText = friendLabels[event];
     text.textContent = displayText || 'Thông báo Zalo';
     if (eventName === 'call') {
       const icon = document.createElement('i');
@@ -127,11 +105,14 @@ const GBChatZaloView = (() => {
       icon.setAttribute('aria-hidden', 'true');
       pill.prepend(icon);
       row.classList.add('zalo-system-call');
-    } else if (Number.isInteger(event) && fallback[event]) {
-      const icon = document.createElement('i');
-      icon.className = event === 2 ? 'bi bi-person-plus-fill' : 'bi bi-person-check-fill';
-      icon.setAttribute('aria-hidden', 'true');
-      pill.prepend(icon);
+    } else if ([0, 1, 2, 3, 4, 6, 7, 8, 9].includes(event)) {
+      const avatar = document.createElement('img');
+      avatar.src = avatarUrl || '';
+      avatar.alt = '';
+      avatar.className = 'zalo-friend-avatar';
+      avatar.loading = 'lazy';
+      avatar.onerror = () => avatar.remove();
+      pill.append(avatar);
       row.classList.add('zalo-system-friend');
     }
     const time = document.createElement('span');

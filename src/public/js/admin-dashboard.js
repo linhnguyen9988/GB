@@ -300,16 +300,71 @@
       const base64String = CryptoJS.enc.Base64.stringify(wordArray);
       return base64String;
     }
-    async function TokenPage() {
-      $.ajax({
-        url: "/gettoken",
-        method: "POST",
-        dataType: "JSON",
-        data: {  },
-        success: function (data) {
-          alert('Done!')
+    async function refreshFacebookPageTokenBadge() {
+      const badge = document.querySelector('[data-fb-page-token-badge]');
+      if (!badge) return;
+      try {
+        const response = await fetch('/api/admin/facebook/page-token-status', { cache: 'no-store', credentials: 'same-origin' });
+        const status = await response.json();
+        if (!response.ok) throw new Error(status.message || 'Không đọc được hạn token.');
+        if (!status.pages?.length) { badge.hidden = true; return; }
+        const unknown = status.pages.some(page => page.unknown);
+        if (!status.nearest) {
+          badge.textContent = unknown ? 'Chưa đọc được hạn Page Token' : 'Page Token không có hạn ghi nhận';
+          badge.className = 'badge text-bg-secondary mt-2';
+          badge.hidden = false;
+          return;
         }
-      });
+        const days = Math.ceil((Number(status.nearest.expiresAt) * 1000 - Date.now()) / 86400000);
+        if (days > 30) { badge.hidden = true; return; }
+        badge.textContent = days <= 0
+          ? 'Page Token cần gia hạn ngay'
+          : 'Page Token còn ' + days + ' ngày · hãy lấy lại token';
+        badge.className = days <= 7 ? 'badge text-bg-danger mt-2' : 'badge text-bg-warning text-dark mt-2';
+        badge.hidden = false;
+      } catch (_) {
+        badge.textContent = 'Không kiểm tra được hạn Page Token';
+        badge.className = 'badge text-bg-secondary mt-2';
+        badge.hidden = false;
+      }
+    }
+    void refreshFacebookPageTokenBadge();
+
+    function TokenPage(button) {
+      if (!window.FB || !window.gbFacebookSdkReady) {
+        ShowCenterToast('warning', 'Facebook Login đang tải. Đợi một chút rồi bấm lại.', 5000);
+        return;
+      }
+      if (button) { button.disabled = true; button.textContent = 'Đang mở Facebook Login...'; }
+      const scopes = [
+        'public_profile','email','pages_show_list','pages_messaging','pages_messaging_subscriptions',
+        'pages_read_engagement','pages_read_user_content','pages_manage_metadata','pages_manage_posts',
+        'pages_manage_engagement','pages_manage_ads','read_page_mailboxes','ads_read','ads_management',
+        'business_management','page_events','instagram_basic','instagram_manage_messages','instagram_manage_comments'
+      ].join(',');
+      window.FB.login(function (loginResult) {
+        (async function () {
+        try {
+          const accessToken = loginResult?.authResponse?.accessToken;
+          if (!accessToken) throw new Error('Bạn chưa cấp quyền Facebook cho app Áo Dài Gia Bảo.');
+          if (button) button.textContent = 'Đang lưu Page Token...';
+          const response = await fetch('/api/admin/facebook/page-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessToken })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không lấy được Page Token dài hạn.');
+          const pages = result.pages || [];
+          ShowCenterToast('success', 'Đã cập nhật Page Token dài hạn cho ' + pages.length + ' Page.', 5000);
+          void refreshFacebookPageTokenBadge();
+        } catch (error) {
+          ShowCenterToast('danger', gbEscapeText(error.message || 'Không lấy được Page Token dài hạn.'), 6000);
+        } finally {
+          if (button) { button.textContent = 'Lấy Page Token dài hạn'; button.disabled = false; }
+        }
+        })();
+      }, { scope: scopes, return_scopes: true, auth_type: 'rerequest' });
     }
     async function PushJTEX() {
       $.ajax({

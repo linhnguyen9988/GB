@@ -70,8 +70,8 @@ module.exports = function registerFacebookRoutes(router) {
     router.post("/gettoken", jwtAuth, function (request, response, next) {
         (async () => {
             const r = await refreshPageTokensViaChrome();
-            if (r.ok) response.json({ data: r.data });
-            else response.json({ data: { error: r.error } });
+            if (r.ok) response.json({ data: { pages: r.pages } });
+            else response.status(502).json({ data: { error: r.error } });
         })();
     });
 };

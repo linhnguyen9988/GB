@@ -15,57 +15,118 @@ const { isNumeric } = require('../../utils/common');
 
 module.exports = function registerCustomerRoutes(router) {
     router.post('/updateuserpsid', jwtAuth, async function (req, response) {
-        const { psid, pageid } = req.body;
-        if (pageid !== GlobalPageID && pageid !== GlobalPageID2) {
-            return response.status(400).json({ error: 'Page ID không hợp lệ' });
-        }
-        const token = await getPageToken(pageid);
-
-        const graphApiUrl = `https://graph.facebook.com/v15.0/${psid}/?fields=picture{url},name&access_token=${token}`;
-
+        const psid = String(req.body.psid || '').trim();
+        const pageid = String(req.body.pageid || '').trim();
+        if (!psid || !/^\d+$/.test(psid)) return response.status(400).json({ success: false, error: 'PSID không hợp lệ' });
+        if (pageid !== GlobalPageID && pageid !== GlobalPageID2) return response.status(400).json({ success: false, error: 'Page ID không hợp lệ' });
         try {
-            const fbRes = await axios.get(graphApiUrl);
-            const data = fbRes.data;
-
-            if (data && data.name) {
-                const avatarUrl = (data.picture && data.picture.data && data.picture.data.url) ? data.picture.data.url : '';
-                const fbName = data.name;
-                const updateSql = SqlString.format(
-                    'UPDATE khachhang SET avalink=?, fbname=?, fbnamex=? WHERE userid=?;',
-                    [avatarUrl, fbName, LocDau(fbName), psid]
-                );
-
-                await new Promise((resolve, reject) => {
-                    DBConnection.query(updateSql, (err, res) => err ? reject(err) : resolve(res));
-                });
-
-                let avatarSaved = true;
-                let avatarError = '';
+            const token = await getPageToken(pageid);
+            if (!token) return response.status(503).json({ success: false, error: 'Page chưa có token hoạt động' });
+            const { withFacebookAppSecretProof } = require('../../services/facebookAppSecretProof');
+            const graphUrl = 'https://graph.facebook.com/v23.0/' + encodeURIComponent(psid);
+            let data = {};
+            let profileGraphError = null;
+            try {
+                const profile = await axios.get(graphUrl, { params: withFacebookAppSecretProof(token, { fields: 'picture{url,is_silhouette},name', access_token: token }), timeout: 12000 });
+                data = profile.data || {};
+            } catch (profileError) {
+                profileGraphError = profileError.response?.data?.error || null;
+                console.error('[updateuserpsid] Graph profile failed page=' + pageid + ' psid=' + psid + ':', profileGraphError || profileError.message);
+                // Some PSIDs reject the profile fields endpoint while the picture edge remains readable.
+            }
+            let avatarUrl = data.picture?.data?.url || '';
+            if (!avatarUrl) {
                 try {
-                    await downloadAvatar(avatarUrl, data.id || psid, AVA_DIR);
-                } catch (avaErr) {
-                    avatarSaved = false;
-                    avatarError = avaErr.message;
-                    console.error('Lỗi tải avatar của', psid, '-', avaErr.message);
+                    const picture = await axios.get(graphUrl + '/picture', { params: withFacebookAppSecretProof(token, { redirect: 'false', type: 'large', access_token: token }), timeout: 12000 });
+                    avatarUrl = picture.data?.data?.url || '';
+                } catch (pictureError) {
+                    const graphError = pictureError.response?.data?.error;
+                    console.error('[updateuserpsid] Graph picture failed page=' + pageid + ' psid=' + psid + ':', graphError || pictureError.message);
                 }
-
-                response.json({
-                    success: true,
-                    data: data,
-                    avatarSaved: avatarSaved,
-                    avatarError: avatarError
-                });
-            } else {
-                response.status(404).json({
+            }
+            if (!data.name) {
+                try {
+                    const conversations = await axios.get('https://graph.facebook.com/v23.0/' + encodeURIComponent(pageid) + '/conversations', {
+                        params: withFacebookAppSecretProof(token, {
+                            user_id: psid, fields: 'id,participants,updated_time', limit: 10, access_token: token
+                        }),
+                        timeout: 12000
+                    });
+                    const participant = (conversations.data?.data || [])
+                        .flatMap(conversation => conversation.participants?.data || [])
+                        .find(item => String(item.id) === psid && item.name);
+                    if (participant) data.name = participant.name;
+                } catch (conversationError) {
+                    const graphError = conversationError.response?.data?.error;
+                    console.error('[updateuserpsid] Graph conversations failed page=' + pageid + ' psid=' + psid + ':', graphError || conversationError.message);
+                }
+            }
+            if (!data.name && !avatarUrl) {
+                const graphError = profileGraphError || null;
+                return response.status(graphError ? 502 : 404).json({
                     success: false,
-                    error: 'Facebook không trả về thông tin người dùng'
+                    error: graphError?.message || 'Facebook không trả về tên hoặc avatar của khách',
+                    graphCode: graphError?.code || null,
+                    graphSubcode: graphError?.error_subcode || null
                 });
             }
+            await DBConnection.query('UPDATE khachhang SET fbname = COALESCE(NULLIF(?, \'\'), fbname), fbnamex = COALESCE(NULLIF(?, \'\'), fbnamex), avalink = COALESCE(NULLIF(?, \'\'), avalink) WHERE userid = ? AND pageid = ?', [data.name || '', data.name ? LocDau(data.name) : '', avatarUrl, psid, pageid]);
+            let avatarSaved = true, avatarError = '';
+            if (avatarUrl) {
+                try { await downloadAvatar(avatarUrl, data.id || psid, AVA_DIR); }
+                catch (error) { avatarSaved = false; avatarError = error.message; console.error('[updateuserpsid] Avatar download failed psid=' + psid + ':', error.message); }
+            }
+            return response.json({ success: true, data: { ...data, id: data.id || psid, picture: { data: { url: avatarUrl } } }, avatarSaved, avatarError, avatarAvailable: Boolean(avatarUrl) });
         } catch (error) {
-            console.error('Lỗi khi cập nhật PSID:', error.message);
-            response.status(500).json({
-                success: false,
-                error: 'Lỗi khi gọi API Facebook hoặc lỗi Database'
+            console.error('[updateuserpsid] Failed page=' + pageid + ' psid=' + psid + ':', error.response?.data || error.message);
+            return response.status(500).json({ success: false, error: 'Không cập nhật được thông tin khách', detail: error.response?.data?.error?.message || error.message });
+        }
+    });
+
+    router.get('/facebook-conversation/:psid', jwtAuth, async function (req, res) {
+        const psid = String(req.params.psid || '').trim();
+        const pageid = String(req.query.pageid || '').trim();
+        if (!/^\d+$/.test(psid) || !/^\d+$/.test(pageid)) {
+            return res.status(400).json({ error: 'PSID hoặc Page ID không hợp lệ' });
+        }
+        try {
+            const token = await getPageToken(pageid);
+            if (!token) return res.status(404).json({ error: 'Không tìm thấy Page token' });
+            const { withFacebookAppSecretProof } = require('../../services/facebookAppSecretProof');
+            const proofParams = values => withFacebookAppSecretProof(token, { ...values, access_token: token });
+            const conversations = await axios.get(
+                'https://graph.facebook.com/v23.0/' + encodeURIComponent(pageid) + '/conversations',
+                { params: proofParams({ user_id: psid, fields: 'id,participants,updated_time', limit: 10 }), timeout: 15000 }
+            );
+            const conversation = (conversations.data?.data || []).find(item =>
+                (item.participants?.data || []).some(person => String(person.id) === psid)
+            );
+            if (!conversation) return res.status(404).json({ error: 'Page chưa trả về hội thoại của PSID này' });
+            const participant = (conversation.participants?.data || []).find(person => String(person.id) === psid);
+            const messagesResponse = await axios.get(
+                'https://graph.facebook.com/v23.0/' + encodeURIComponent(conversation.id) + '/messages',
+                { params: proofParams({ fields: 'id,message,created_time,from,to,attachments', limit: 100 }), timeout: 20000 }
+            );
+            const messages = (messagesResponse.data?.data || []).map(message => ({
+                id: message.id || '',
+                text: message.message || '',
+                createdTime: message.created_time || '',
+                from: { id: String(message.from?.id || ''), name: message.from?.name || '' },
+                attachments: (message.attachments?.data || []).map(attachment => ({
+                    type: attachment.video_data ? 'video' : attachment.image_data ? 'image' : (attachment.mime_type || attachment.type || ''),
+                    name: attachment.name || attachment.title || '',
+                    url: attachment.image_data?.url || attachment.video_data?.url || attachment.file_url || attachment.url || '',
+                    previewUrl: attachment.video_data?.preview_url || attachment.image_data?.url || ''
+                })).filter(attachment => attachment.url)
+            }));
+            return res.json({ conversationId: conversation.id, pageId: pageid, psid, customerName: participant?.name || '', messages });
+        } catch (error) {
+            const graphError = error.response?.data?.error;
+            console.error('[facebook-conversation] page=' + pageid + ' psid=' + psid + ':', graphError || error.message);
+            return res.status(error.response ? 502 : 500).json({
+                error: graphError?.message || 'Không tải được hội thoại trực tiếp từ Messenger',
+                graphCode: graphError?.code || null,
+                graphSubcode: graphError?.error_subcode || null
             });
         }
     });

@@ -49,6 +49,31 @@ module.exports = function registerMessagesRoutes(router) {
         });
     });
 
+    router.post('/api/facebook-graph-chat/send', require('../../middleware/jwtAuth'), (req, res) => {
+        upload.single('file')(req, res, async (err) => {
+            if (err) return res.status(400).json({ success: false, error: err.message });
+            const { psid, pageId, message, clientMessageId } = req.body || {};
+            const file = req.file;
+            try {
+                if (!/^\d{1,64}$/.test(String(psid || '')) || !/^\d{1,64}$/.test(String(pageId || ''))) {
+                    return res.status(400).json({ success: false, error: 'PSID hoặc Page ID không hợp lệ.' });
+                }
+                const mimeType = file?.mimetype || (file && mime.lookup(file.originalname)) || '';
+                const attachmentType = mimeType.startsWith('video/') ? 'video' : mimeType.startsWith('audio/') ? 'audio' : 'image';
+                const result = await deliver({
+                    user: req.user, customerId: String(psid), pageId: String(pageId), message: String(message || '').trim(),
+                    file, attachmentType, clientMessageId, messengerOnly: true
+                });
+                return res.status(result.status).json(result.body);
+            } catch (error) {
+                console.error('[facebook-graph-chat] Send failed:', error.code || error.name);
+                return res.status(500).json({ success: false, error: 'Lỗi server khi gửi Messenger.' });
+            } finally {
+                if (file?.path) await fs.promises.unlink(file.path).catch(() => {});
+            }
+        });
+    });
+
     router.get('/api/last-messages', async (req, res) => {
         const sqlQuery = `
     SELECT 

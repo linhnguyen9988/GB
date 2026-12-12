@@ -10,6 +10,7 @@ const { LocDau } = require('../utils/text');
 const { downloadAvatar } = require('../utils/download');
 const { getBrowser } = require('./browserService');
 const { getPageToken, isTokenError, refreshPageTokensOnce } = require('./pageTokenService');
+const { withFacebookAppSecretProof } = require('./facebookAppSecretProof');
 
 async function ShareToPage2(message, videoid) {
     console.log('Sharing...');
@@ -83,46 +84,96 @@ async function fetchFbProfile(fbuserid, pageid, { saveAvatar = true } = {}) {
     for (let attempt = 0; attempt < 2; attempt++) {
         const token = await getPageToken(pageid);
         if (!token) {
-            console.error(`[fetchFbProfile] ${fbuserid}: thiếu page token (page ${pageid} chưa có trong bảng pageinfo?)`);
+            console.error('[fetchFbProfile] ' + fbuserid + ': thiếu page token (page ' + pageid + ' chưa có trong bảng pageinfo?)');
             return null;
         }
-        let res, data;
+
+        let res = null;
+        let data = null;
+        let requestError = null;
         try {
-            res = await fetch(`https://graph.facebook.com/${encodeURIComponent(fbuserid)}/?fields=picture{url,is_silhouette},name&access_token=${token}`, {
+            const profileParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+                fields: 'picture{url,is_silhouette},name', access_token: token
+            }));
+            res = await fetch('https://graph.facebook.com/' + encodeURIComponent(fbuserid) + '/?' + profileParams, {
                 signal: AbortSignal.timeout(10000)
             });
             data = await res.json().catch(() => null);
-        } catch (e) {
-            console.error(`[fetchFbProfile] ${fbuserid}: ${e.message}`);
-            return null;
-        }
-        const profileOk = res.ok && data && !data.error;
-        if (profileOk && data.picture?.data?.url) {
-            const picUrl = data.picture.data.url;
-            if (saveAvatar) downloadAvatar(picUrl, fbuserid, AVA_DIR).catch(() => { });
-            return { id: data.id, name: data.name || '', pic: picUrl };
-        }
-        const e = (data && data.error) || {};
-        if (attempt === 0 && isTokenError(e) && await refreshPageTokensOnce()) continue;
-        // A token may read /picture even when name/profile fields are denied.
-        // Keep the customer ID and use the token belonging to this customer's Page.
-        try {
-            const params = new URLSearchParams({ redirect: 'false', type: 'large', access_token: token });
-            const pictureRes = await fetch(`https://graph.facebook.com/${encodeURIComponent(fbuserid)}/picture?${params}`, {
-                signal: AbortSignal.timeout(10000)
-            });
-            const pictureData = await pictureRes.json().catch(() => null);
-            const picUrl = pictureData?.data?.url;
-            if (pictureRes.ok && typeof picUrl === 'string' && picUrl) {
-                if (saveAvatar) downloadAvatar(picUrl, fbuserid, AVA_DIR).catch(() => { });
-                return { id: fbuserid, name: profileOk ? data.name || '' : '', pic: picUrl };
-            }
         } catch (error) {
-            console.error(`[fetchFbProfile] ${fbuserid}: không đọc được /picture:`, error.code || error.name);
+            requestError = error;
+            console.error('[fetchFbProfile] ' + fbuserid + ': profile request failed:', error.message);
         }
-        if (profileOk) return { id: data.id, name: data.name || '', pic: '' };
-        console.error(`[fetchFbProfile] ${fbuserid}: HTTP ${res.status} | ${e.message || 'không có dữ liệu'}` +
-            `${e.code ? ' | code=' + e.code : ''}${e.error_subcode ? ' | subcode=' + e.error_subcode : ''}`);
+
+        const profileOk = Boolean(res && res.ok && data && !data.error);
+        const graphError = (data && data.error) || {};
+        if (attempt === 0 && isTokenError(graphError) && await refreshPageTokensOnce()) continue;
+
+        let name = profileOk ? (data.name || '') : '';
+        let pic = profileOk && data.picture?.data?.url ? data.picture.data.url : '';
+
+        // Messenger profile fields may be unavailable while the Page conversation still exposes the participant name.
+        if (!name) {
+            let conversationError = null;
+            for (const delayMs of [0, 500]) {
+                if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
+                try {
+                    const conversationParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+                        user_id: String(fbuserid),
+                        fields: 'id,participants,updated_time',
+                        limit: '10',
+                        access_token: token
+                    }));
+                    const conversationResponse = await fetch(
+                        'https://graph.facebook.com/' + encodeURIComponent(pageid) + '/conversations?' + conversationParams,
+                        { signal: AbortSignal.timeout(10000) }
+                    );
+                    const conversationData = await conversationResponse.json().catch(() => null);
+                    if (!conversationResponse.ok || conversationData?.error) {
+                        conversationError = conversationData?.error || { message: 'HTTP ' + conversationResponse.status };
+                        continue;
+                    }
+                    const participant = (conversationData?.data || [])
+                        .flatMap(conversation => conversation.participants?.data || [])
+                        .find(item => String(item.id) === String(fbuserid) && item.name);
+                    if (participant) {
+                        name = participant.name;
+                        break;
+                    }
+                } catch (error) {
+                    conversationError = error;
+                }
+            }
+            if (!name && conversationError) {
+                console.error('[fetchFbProfile] ' + fbuserid + ': conversation name fallback failed:',
+                    conversationError.response?.data?.error || conversationError.message || conversationError);
+            }
+        }
+
+        if (!pic) {
+            try {
+                const pictureParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+                    redirect: 'false', type: 'large', access_token: token
+                }));
+                const pictureResponse = await fetch(
+                    'https://graph.facebook.com/' + encodeURIComponent(fbuserid) + '/picture?' + pictureParams,
+                    { signal: AbortSignal.timeout(10000) }
+                );
+                const pictureData = await pictureResponse.json().catch(() => null);
+                if (pictureResponse.ok && typeof pictureData?.data?.url === 'string') {
+                    pic = pictureData.data.url;
+                }
+            } catch (error) {
+                console.error('[fetchFbProfile] ' + fbuserid + ': không đọc được /picture:', error.code || error.name);
+            }
+        }
+
+        if (pic && saveAvatar) downloadAvatar(pic, fbuserid, AVA_DIR).catch(() => { });
+        if (name || pic) return { id: data?.id || fbuserid, name, pic };
+
+        console.error('[fetchFbProfile] ' + fbuserid + ': HTTP ' + (res?.status || 'network error') +
+            ' | ' + (graphError.message || requestError?.message || 'không lấy được profile, conversation name hoặc picture') +
+            (graphError.code ? ' | code=' + graphError.code : '') +
+            (graphError.error_subcode ? ' | subcode=' + graphError.error_subcode : ''));
         return null;
     }
     return null;

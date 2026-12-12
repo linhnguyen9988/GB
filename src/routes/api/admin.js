@@ -3,6 +3,7 @@ const router = require('express').Router();
 const db = require('../../configs/DBConnection');
 const { requireAdmin } = require('../../middleware/jwtAuth');
 const { GetUserToken } = require('../../services/facebookService');
+const { getLongLivedPageTokens, getPageTokenExpiryStatus } = require('../../services/pageTokenService');
 router.use(requireAdmin);
 router.use('/zalo-chat', require('./adminZaloChat'));
 router.get('/bank-transactions', require('../../services/adminBankTransactions').list);
@@ -19,6 +20,18 @@ router.get('/weight-changes', require('../../services/adminWeightChanges').list)
 router.get('/overview', require('../../services/adminDashboardService').overview);
 router.get('/report-day', require('../../services/adminDashboardService').dayDetails);
 router.use('/zalo', require('./zalo'));
+router.get('/facebook/page-token-status', async (req, res) => {
+ try { return res.json(await getPageTokenExpiryStatus()); }
+ catch (_) { return res.status(500).json({ message: 'Không đọc được hạn Page Token.' }); }
+});
+router.post('/facebook/page-token', async (req, res) => {
+ try {
+  const pages = await getLongLivedPageTokens(req.body?.accessToken);
+  return res.json({ success: true, pages });
+ } catch (error) {
+  return res.status(502).json({ success: false, message: error.message || 'Không lấy được Page Token dài hạn.' });
+ }
+});
 router.post('/facebook/user-token', async (req, res) => {
  const result = await GetUserToken();
  if (!result.ok) return res.status(result.busy ? 409 : 502).json({ success: false, message: result.message });

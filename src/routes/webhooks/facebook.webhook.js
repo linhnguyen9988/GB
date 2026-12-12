@@ -8,6 +8,7 @@ const { AKA_SQL } = require('../../services/akaService');
 const { AVA_DIR, FB_WEBHOOK_VERIFY_TOKEN, GlobalPageID, GlobalPageID2, MESSPIC_DIR } = require('../../configs/constants');
 const { CreateOrderID } = require('../../utils/orderId');
 const { GetUserToken, ShareToPage2, fetchFbProfile, runGetConversations } = require('../../services/facebookService');
+const { withFacebookAppSecretProof } = require('../../services/facebookAppSecretProof');
 const { LocDau, normalizePhone } = require('../../utils/text');
 const { codeToEmoji, decodeEmoji, emojiToCode } = require('../../utils/emoji');
 const { download, downloadAvatar } = require('../../utils/download');
@@ -363,12 +364,12 @@ module.exports = function registerFacebookWebhook(router) {
                                 } else if (!is_echo) {
                                     var fbname = 'Khách hàng', picture = '', phone = '';
                                     try {
-                                        var fbRes = await fetch("https://graph.facebook.com/" + khachhang + "/?fields=picture{url},name&access_token=" + token);
-                                        var prof = await fbRes.json();
-                                        fbname = prof.name || 'Khách hàng';
-                                        picture = (prof.picture && prof.picture.data) ? prof.picture.data.url : '';
-                                        if (picture) downloadAvatar(picture, khachhang, AVA_DIR).catch(() => { });
-                                    } catch (e) { }
+                                        const profile = await fetchFbProfile(khachhang, pageid);
+                                        fbname = profile?.name || fbname;
+                                        picture = profile?.pic || picture;
+                                    } catch (e) {
+                                        console.error('[FB webhook] Không lấy được tên/avatar khách mới:', e.message);
+                                    }
 
                                     if (text && !text.includes('/')) {
                                         var phoneMatch = text.match(/0[98735]([0-9]|\s|-|\.){8,12}/);
@@ -381,7 +382,8 @@ module.exports = function registerFacebookWebhook(router) {
                                     DBConnection.query(sqlInsert, function (err, result) {
                                         if (err && err.code !== 'ER_DUP_ENTRY') console.error('Lỗi thêm khách mới:', err);
                                         if (!err) {
-                                            axios.post("https://graph.facebook.com/v19.0/me/messages?access_token=" + token, {
+                                            const welcomeParams = new URLSearchParams(withFacebookAppSecretProof(token, { access_token: token }));
+                                            axios.post('https://graph.facebook.com/v19.0/me/messages?' + welcomeParams, {
                                                 recipient: { id: khachhang },
                                                 messaging_type: "RESPONSE",
                                                 message: {

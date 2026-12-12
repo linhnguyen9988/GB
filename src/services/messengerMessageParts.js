@@ -24,8 +24,14 @@ async function sendDirectParts({ recipient, parts, uncertain, send }) {
         const payload = { recipient: { id: recipient }, messaging_type: 'UPDATE', message };
         const result = await postPart(send, payload, part, uncertain);
         if (result.success) return true;
-        const code = result.error?.response?.data?.error?.code;
-        if (uncertain[part] || (code !== 2018286 && code !== 10)) return false;
+        const response = result.error?.response;
+        const graphMessage = response?.data?.error?.message || '';
+        // Missing appsecret_proof is an app-wide request configuration error;
+        // retrying with another tag cannot fix it.
+        if (/appsecret_proof/i.test(graphMessage)) return false;
+        // An explicit Graph rejection is safe to retry with the Human Agent tag.
+        // Transport/server timeouts remain uncertain and must not be duplicated.
+        if (uncertain[part] || !response || response.status >= 500 || response.status === 408) return false;
         const retry = await postPart(send, { ...payload, messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' }, part, uncertain);
         return retry.success;
     }
@@ -42,6 +48,7 @@ async function sendPrivateParts({ commentIds, parts, uncertain, send }) {
     for (const commentId of available) {
         const missing = requested.filter(part => !sent[part]);
         if (!missing.length) break;
+        let proofRequired = false;
         await Promise.all(missing.map(async part => {
             const result = await postPart(send, {
                 messaging_type: 'RESPONSE',
@@ -49,7 +56,9 @@ async function sendPrivateParts({ commentIds, parts, uncertain, send }) {
                 message: parts[part]
             }, part, uncertain);
             sent[part] = result.success;
+            if (/appsecret_proof/i.test(result.error?.response?.data?.error?.message || '')) proofRequired = true;
         }));
+        if (proofRequired) break;
     }
     return { imageSent: sent.image, textSent: sent.text };
 }

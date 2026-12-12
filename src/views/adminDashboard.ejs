@@ -105,8 +105,9 @@
 <section data-panel="zalo" hidden><%- include('zaloConnection'); -%></section>
 <section data-panel="tools" hidden>
   <div class="form-grid">
-    <section class="panel form-panel"><h2>Facebook</h2><p>Cập nhật token dùng cho các chức năng Facebook.</p>
-      <div class="account-tools"><button type="button" class="btn btn-primary" onclick="GetUserToken(this)">Get User Token</button><button type="button" class="btn btn-outline-primary" onclick="TokenPage()">Token Page</button></div>
+    <section class="panel form-panel"><h2>Facebook</h2><p>Đăng nhập bằng app Áo Dài Gia Bảo, đổi sang User Token dài hạn rồi cập nhật Page token.</p>
+      <div class="account-tools"><button type="button" class="btn btn-primary" onclick="GetUserToken(this)">Get User Token</button><button type="button" class="btn btn-outline-primary" onclick="TokenPage(this)">Lấy Page Token dài hạn</button></div>
+      <span class="badge text-bg-secondary mt-2" data-fb-page-token-badge hidden></span>
     </section>
     <section class="panel form-panel"><h2>Dữ liệu & tài khoản</h2><p>Địa chỉ vận chuyển và thông tin tài khoản quản trị.</p>
       <div class="account-tools"><button type="button" class="btn btn-outline-primary" onclick="GetAllAddress()">Cập nhật địa chỉ</button><button type="button" class="btn btn-outline-primary" onclick="OpenChangePass()">Đổi mật khẩu</button><button type="button" class="btn btn-outline-secondary" data-view="users">Quản lý tài khoản</button></div>
@@ -263,7 +264,16 @@
       </div>
     </div>
   </div>
-<script src="/js/admin-dashboard.js?v=20261205-zalo-chat"></script>
+<div id="fb-root"></div>
+<script>
+  window.gbFacebookSdkReady = false;
+  window.fbAsyncInit = function () {
+    FB.init({ appId: '1243895029872166', cookie: true, xfbml: false, version: 'v23.0' });
+    window.gbFacebookSdkReady = true;
+  };
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js"></script>
+<script src="/js/admin-dashboard.js?v=20261207-facebook-page-token-expiry"></script>
 <script src="/js/admin-management.js?v=20261122-registration"></script>
 <script src="/js/admin-bank.js?v=20261204-vietinbank"></script>
 <%- include('footer'); -%>

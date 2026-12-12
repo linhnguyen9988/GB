@@ -1,6 +1,6 @@
 'use strict';
 
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHmac } = require('node:crypto');
 const fs = require('node:fs');
 const axios = require('axios');
 const FormData = require('form-data');
@@ -15,6 +15,14 @@ const { buildParts, sendDirectParts, sendPrivateParts } = require('./messengerMe
 const { getPreferredChannel } = require('./chatReplyChannel');
 
 const graph = 'https://graph.facebook.com/v19.0/me';
+const facebookAppSecret = process.env.FB_APP_SECRET || '';
+function facebookGraphParams(accessToken) {
+    const params = { access_token: accessToken };
+    if (facebookAppSecret) {
+        params.appsecret_proof = createHmac('sha256', facebookAppSecret).update(accessToken).digest('hex');
+    }
+    return params;
+}
 
 async function uploadAttachment(file, type, token) {
     const optimized = file.path + '_gb_chat.jpg';
@@ -31,11 +39,12 @@ async function uploadAttachment(file, type, token) {
         form.append('message', JSON.stringify({ attachment: { type, payload: { is_reusable: true } } }));
         form.append('filedata', fs.createReadStream(path));
         const response = await axios.post(graph + '/message_attachments', form, {
-            params: { access_token: token }, headers: form.getHeaders(), timeout: 30000
+            params: facebookGraphParams(token), headers: form.getHeaders(), timeout: 30000
         });
         return response.data?.attachment_id || null;
     } catch (error) {
-        console.error('[chat] Không tải được tệp lên Messenger:', error.code || error.name);
+        const graphError = error.response?.data?.error;
+        console.error('[chat] Không tải được tệp lên Messenger:', error.code || error.name, graphError?.code || '', graphError?.error_subcode || '', graphError?.message || '');
         return null;
     } finally {
         if (type === 'image') await fs.promises.unlink(optimized).catch(() => {});
@@ -43,7 +52,7 @@ async function uploadAttachment(file, type, token) {
 }
 
 async function deliver({ user, customerId, pageId, message, file, attachmentType = 'image',
-    clientMessageId, deliveryChannel, orderConfirmation, mobile = false, expectedZaloAccountId }) {
+    clientMessageId, deliveryChannel, orderConfirmation, mobile = false, expectedZaloAccountId, messengerOnly = false }) {
     if (expectedZaloAccountId !== undefined) {
         if (typeof expectedZaloAccountId !== 'string' || !(expectedZaloAccountId === 'none' || /^\d{1,64}$/.test(expectedZaloAccountId))) return {status:400,body:{success:false,error:'Tài khoản Zalo không hợp lệ.'}};
         const [[active]] = await db.query('SELECT zalo_user_id FROM gb_zalo_connection WHERE id=1');
@@ -59,15 +68,17 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
         expectedZaloAccountId,
         clientMessageId: isClientId(clientMessageId) ? clientMessageId : randomUUID()
     };
-    const allowZalo = true;
+    const allowZalo = !messengerOnly;
     let preferredChannel = 'facebook';
     let facebookRequired = false;
+    let facebookProofRequired = false;
     let fallbackClaims = null;
     const facebookStates = {};
     const names = [...(file ? ['image'] : []), ...(message ? ['text'] : [])];
     let claims = {};
     const states = {};
     let zaloResult = null;
+    let imageUploadFailed = false;
     const uncertain = {};
     let errorText;
     let failureStatus = 400;
@@ -76,7 +87,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
         states[part] = { state, channel, messid: mid || null };
         uncertain[part] = state === 'uncertain';
     }
-    const isClaimed = part => Boolean(claims[part]?.claimId);
+    const isClaimed = part => Boolean(claims[part]?.claimId || fallbackClaims?.[part]?.claimId);
     const needs = part => isClaimed(part) && states[part]?.state !== 'sent';
 
     async function refreshConfirmations(activeClaims = claims, mask = uncertain) {
@@ -100,6 +111,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
         const savedStates = forceFull ? facebookStates : states;
         const uncertain = forceFull ? {} : deliveryUncertain;
         const needs = part => Boolean(activeClaims[part]?.claimId) && savedStates[part]?.state !== 'sent';
+        const definitelyNeeds = part => needs(part) && savedStates[part]?.state !== 'uncertain';
         const track = (part, state, channel, mid) => {
             savedStates[part] = { state, channel, messid: mid || null };
             states[part] = savedStates[part];
@@ -127,7 +139,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
                     const result = await audit.send({
                         ...request, payload, claim: activeClaims[part],
                         post: body => axios.post(graph + '/messages', body, {
-                            params: { access_token: token }, timeout: 15000
+                            params: facebookGraphParams(token), timeout: 15000
                         })
                     });
                     if (result.success && result.response?.message_id) {
@@ -136,6 +148,15 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
                                result.error.response.status >= 500 || result.error.response.status === 408) {
                         track(part, 'uncertain', 'facebook');
                         return { ...result, success: false };
+                    } else {
+                        const graphMessage = result.error?.response?.data?.error?.message || '';
+                        if (/appsecret_proof/i.test(graphMessage)) {
+                            facebookProofRequired = true;
+                            failureStatus = 503;
+                            errorText = 'Facebook yêu cầu appsecret_proof. Cần cấu hình FB_APP_SECRET trên server.';
+                            console.error('[chat] Facebook từ chối request vì thiếu appsecret_proof; kiểm tra cấu hình FB_APP_SECRET.');
+                        }
+                        track(part, 'failed', 'facebook');
                     }
                     return result;
                 } catch (error) {
@@ -144,17 +165,29 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
                 }
             };
             if (needs('image') && !attachmentId) {
-                errorText = 'Không tải được tệp đính kèm lên Messenger.';
-            } else {
-                await sendDirectParts({
-                    recipient: request.customerId, parts: buildParts(attachmentId, attachmentType, needs('text') ? message : ''),
-                    uncertain, send
-                });
-                const parts = buildParts(needs('image') ? attachmentId : null, attachmentType, needs('text') ? message : '');
+                imageUploadFailed = true;
+                failureStatus = 502;
+                errorText = 'Facebook không tải được ảnh lên. Bấm biểu tượng thử lại để tải ảnh và gửi lại.';
+                track('image', 'failed', 'facebook');
+                return;
+            }
+            const directParts = buildParts(attachmentId, attachmentType, needs('text') ? message : '');
+            if (directParts.image || directParts.text) {
+                await sendDirectParts({ recipient: request.customerId, parts: directParts, uncertain, send });
+            }
+            {
+                const parts = buildParts(definitelyNeeds('image') && attachmentId ? attachmentId : null,
+                    attachmentType, definitelyNeeds('text') ? message : '');
                 if (parts.image || parts.text) {
                     try {
                         const commentIds = await getRecentCommentIdsFromDB(request.customerId, request.pageId);
-                        await sendPrivateParts({ commentIds, parts, uncertain, send });
+                        if (commentIds.length) {
+                            console.log(`[chat] Messenger UPDATE/HUMAN_AGENT failed; trying private reply on ${commentIds.length} recent comment(s).`);
+                            const privateReply = await sendPrivateParts({ commentIds, parts, uncertain, send });
+                            console.log(`[chat] Private reply result: image=${privateReply.imageSent}, text=${privateReply.textSent}.`);
+                        } else {
+                            console.log('[chat] Messenger UPDATE/HUMAN_AGENT failed; no recent eligible comments for private reply.');
+                        }
                     } catch (error) {
                         console.error('[chat] Không lấy được bình luận để Private Reply:', error.code || error.name);
                     }
@@ -167,10 +200,13 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
     }
 
     async function sendZalo() {
-        const image = file || null;
-        const text = message || '';
-        const missingImage = needs('image');
-        const missingText = needs('text');
+        // Only retry parts that definitely failed on every Facebook path.
+        // An uncertain part may already have been delivered, so never duplicate it.
+        const missingImage = Boolean(file && needs('image') && states.image?.state !== 'uncertain');
+        const missingText = Boolean(message && needs('text') && states.text?.state !== 'uncertain');
+        if (!missingImage && !missingText) return;
+        const image = missingImage ? file : null;
+        const text = missingText ? message : '';
         zaloResult = { imageSent: false, textSent: false, uncertain: false };
         try {
             const result = await zalo.sendCustomerMessage({ ...request, actor: user, text, file: image });
@@ -187,7 +223,7 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
     }
 
     try {
-        preferredChannel = await getPreferredChannel(request.customerId, request.pageId);
+        preferredChannel = messengerOnly ? 'facebook' : await getPreferredChannel(request.customerId, request.pageId);
         claims = await claimParts(request, names);
         for (const part of names) {
             const saved = claims[part];
@@ -204,20 +240,27 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
             preferredChannel = states[names[0]].channel || preferredChannel;
         } else if (!names.some(isClaimed)) {
         } else if (preferredChannel === 'zalo') {
+            // If the customer's latest real message came from Zalo, reply there directly.
             await sendZalo();
-            const complete = (!file || zaloResult?.imageSent) && (!message || zaloResult?.textSent);
-            facebookRequired = !complete && !zaloResult?.uncertain && names.some(isClaimed);
         } else {
+            // For Messenger customers, exhaust UPDATE, HUMAN_AGENT, then recent
+            // comment private replies before using Zalo as the final fallback.
             await sendFacebook(claims);
-            await refreshConfirmations();
-            const mixedChannels = names.some(part => states[part]?.channel === 'facebook') && names.some(part => states[part]?.channel === 'zalo');
-            if (allowZalo && (names.some(needs) || mixedChannels)) await sendZalo();
+            if (!imageUploadFailed && !facebookProofRequired) {
+                await refreshConfirmations();
+                const failedParts = names.some(part => needs(part) && states[part]?.state !== 'uncertain');
+                if (allowZalo && failedParts) await sendZalo();
+            }
         }
         if (facebookRequired) {
             fallbackClaims = await claimParts({ ...request, clientMessageId: facebookFallbackId(request.clientMessageId) }, names);
             await sendFacebook(fallbackClaims, true);
-            await refreshConfirmations(fallbackClaims);
-            for (const part of names) if (states[part]?.state === 'sent' && states[part].channel === 'facebook') facebookStates[part] = states[part];
+            if (!imageUploadFailed && !facebookProofRequired) {
+                await refreshConfirmations(fallbackClaims);
+                for (const part of names) if (states[part]?.state === 'sent' && states[part].channel === 'facebook') facebookStates[part] = states[part];
+                const failedParts = names.some(part => needs(part) && states[part]?.state !== 'uncertain');
+                if (allowZalo && failedParts) await sendZalo();
+            }
         }
     } catch (error) {
         console.error('[chat] Lỗi xử lý gửi tin:', error.code || error.name);
@@ -242,13 +285,11 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
 
     const imageSent = states.image?.state === 'sent' || Boolean(zaloResult?.imageSent);
     const textSent = states.text?.state === 'sent' || Boolean(zaloResult?.textSent);
-    const success = facebookRequired ? names.every(part => facebookStates[part]?.state === 'sent') : zaloResult
-        ? (!file || zaloResult.imageSent) && (!message || zaloResult.textSent)
-        : names.every(part => states[part]?.state === 'sent');
-    const unknown = facebookRequired ? names.some(part => facebookStates[part]?.state === 'uncertain') : zaloResult ? Boolean(zaloResult.uncertain) : names.some(part => states[part]?.state === 'uncertain');
+    const success = names.every(part => states[part]?.state === 'sent');
+    const unknown = names.some(part => states[part]?.state === 'uncertain') || Boolean(zaloResult?.uncertain);
     const messageIds = names.map(part => states[part]?.messid).filter(Boolean);
     const body = { success, messageIds, imageSent, textSent, uncertain: unknown,
-        preferredChannel, facebookRequired,
+        imageUploadFailed, retryable: imageUploadFailed, preferredChannel, facebookRequired,
         zaloRequired: Boolean(zaloResult) && !facebookRequired,
         zaloImageSent: Boolean(zaloResult?.imageSent || (states.image?.state === 'sent' && states.image.channel === 'zalo')),
         zaloTextSent: Boolean(zaloResult?.textSent || (states.text?.state === 'sent' && states.text.channel === 'zalo')) };

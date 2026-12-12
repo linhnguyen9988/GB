@@ -456,7 +456,7 @@ function InItKeys() {
             link.click();
             document.body.removeChild(link);
         } else if (keyCode == 80) {
-            window.open("https://mbasic.facebook.com/messages/read/?fbid=" + x[12] + "&pageID=" + x[8], '_blank').focus();
+            window.OpenFacebookGraphConversationFromIds(x[8], x[0], x[11]);
         } else if (keyCode == 85) {
             UpdatePsid(x[0]);
         } else if (keyCode == 78) {
@@ -490,20 +490,23 @@ function FixAddress() {
 function UpdatePsid(uid) {
     var x = $('#tblkhachhang').DataTable().row(getRowIdx()).data();
     $.ajax({
-        url: "/updateuserpsid",
-        method: "POST",
-        data: { psid: x[0], pageid: x[8] },
-        dataType: "JSON",
+        url: '/updateuserpsid', method: 'POST', data: { psid: x[0], pageid: x[8] }, dataType: 'JSON',
         success: function (data) {
-            if (data.data.hasOwnProperty('error')) {
-                ShowCenterToast('danger', data.data.error.message, 3000);
-                return;
-            }
-            document.getElementById("" + uid + "").src = data.data.picture.data.url;
-            ShowCenterToast('success', 'Đã cập nhật KH.', 3000);
+            const avatarUrl = data && data.data && data.data.picture && data.data.picture.data ? data.data.picture.data.url : '';
+            const avatar = document.getElementById(String(uid));
+            if (avatar && avatarUrl) avatar.src = avatarUrl;
+            if (data.avatarSaved === false) ShowCenterToast('warning', 'Đã cập nhật tên nhưng không tải được avatar: ' + (data.avatarError || ''), 4500);
+            else if (data.avatarAvailable === false) ShowCenterToast('warning', 'Đã cập nhật tên; Facebook không cấp avatar cho khách này.', 4500);
+            else ShowCenterToast('success', 'Đã cập nhật thông tin khách.', 3000);
+        },
+        error: function (xhr) {
+            const body = xhr.responseJSON || {}, message = body.error || 'Không cập nhật được thông tin khách';
+            const code = body.graphCode, subcode = body.graphSubcode;
+            ShowCenterToast('danger', message + (code ? ' (Facebook ' + code + (subcode ? '/' + subcode : '') + ')' : ''), 5000);
         }
     });
 }
+
 function SearchKhach() {
     var stringforsearch = s.value;
     if (stringforsearch.length < 2) {
@@ -549,12 +552,12 @@ function SearchKhach() {
                     if (idpage == '223266991771270') {
                         name = name + `<i class="bi bi-1-square"></i>`;
                         buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                        buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                        buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i].userid}" data-name="${String(data.data[i].fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                     }
                     if (idpage == '102116919355833') {
                         name = name + `<i class="bi bi-2-square"></i>`;
                         buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                        buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                        buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i].userid}" data-name="${String(data.data[i].fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                     }
                     if (data.data[i].nuocngoai == 'Nước ngoài') {
                         if (phone.length > 0) {

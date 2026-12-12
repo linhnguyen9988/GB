@@ -314,19 +314,19 @@ async function LoadLive() {
                             if (idpage == '223266991771270') {
                                 if (data.data[i].realfbid.length > 0) {
                                     buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 } else {
                                     buttonpage1 = `<a onclick="OpenMessenger('223266991771270',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a onclick="OpenMessenger('102116919355833',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 }
                             }
                             if (idpage == '102116919355833') {
                                 if (data.data[i].realfbid.length > 0) {
                                     buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 } else {
                                     buttonpage1 = `<a onclick="OpenMessenger('102116919355833',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a onclick="OpenMessenger('223266991771270',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 }
                             }
                         }
@@ -723,19 +723,19 @@ async function ScanComment(soluong) {
                             if (idpage == '223266991771270') {
                                 if (data.data[i].realfbid.length > 0) {
                                     buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 } else {
                                     buttonpage1 = `<a onclick="OpenMessenger('223266991771270',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a onclick="OpenMessenger('102116919355833',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 }
                             }
                             if (idpage == '102116919355833') {
                                 if (data.data[i].realfbid.length > 0) {
                                     buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.data[i].realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 } else {
                                     buttonpage1 = `<a onclick="OpenMessenger('102116919355833',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
-                                    buttonpage2 = `<a onclick="OpenMessenger('223266991771270',${data.data[i].realfbid})"<i class="bi bi-messenger"></i></a>`;
+                                    buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.data[i]?.userid || data.customerInfo?.userid || ''}" data-name="${String(data.data[i]?.name || data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
                                 }
                             }
                         }
@@ -889,19 +889,19 @@ function AddLiveComment(data, backfill = false) {
         if (idpage == '223266991771270') {
             if (data.customerInfo.realfbid.length > 0) {
                 buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.customerInfo.realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.customerInfo.realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.customerInfo?.userid || ''}" data-name="${String(data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
             } else {
                 buttonpage1 = `<a onclick="OpenMessenger('223266991771270',${data.customerInfo.realfbid})"<i class="bi bi-messenger"></i></a>`;
-                buttonpage2 = `<a onclick="OpenMessenger('102116919355833',${data.customerInfo.realfbid})"<i class="bi bi-messenger"></i></a>`;
+                buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.customerInfo?.userid || ''}" data-name="${String(data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
             }
         }
         if (idpage == '102116919355833') {
             if (data.customerInfo.realfbid.length > 0) {
                 buttonpage1 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=102116919355833&selected_item_id=${data.customerInfo.realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
-                buttonpage2 = `<a href='https://business.facebook.com/latest/inbox/messenger?asset_id=223266991771270&selected_item_id=${data.customerInfo.realfbid}&mailbox_id=&thread_type=FB_MESSAGE' target="blank"><i class="bi bi-messenger"></i></a>`;
+                buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.customerInfo?.userid || ''}" data-name="${String(data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
             } else {
                 buttonpage1 = `<a onclick="OpenMessenger('102116919355833',${data.customerInfo.realfbid})"<i class="bi bi-messenger"></i></a>`;
-                buttonpage2 = `<a onclick="OpenMessenger('223266991771270',${data.customerInfo.realfbid})"<i class="bi bi-messenger"></i></a>`;
+                buttonpage2 = `<button type="button" class="btn btn-link p-0 open-facebook-graph-chat" title="Mở khung chat Messenger" data-page-id="${idpage}" data-psid="${data.customerInfo?.userid || ''}" data-name="${String(data.customerInfo?.fbname || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}"><i class="bi bi-messenger"></i></button>`;
             }
         }
     }
