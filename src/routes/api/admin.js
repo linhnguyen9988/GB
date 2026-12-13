@@ -10,10 +10,10 @@ router.get('/bank-transactions', require('../../services/adminBankTransactions')
 router.get('/bank-accounts', require('../../services/adminBankTransactions').accountList);
 router.post('/bank-accounts', require('../../services/adminBankTransactions').addAccount);
 router.delete('/bank-accounts/:id', require('../../services/adminBankTransactions').deleteAccount);
-router.post('/bank-accounts/:id/reconnect',require('../../services/adminBankTransactions').reconnectAccount);
-router.get('/bank-accounts/:id/auth',require('../../services/adminBankTransactions').authInfo);
-router.post('/bank-accounts/:id/auth',require('../../services/adminBankTransactions').authAnswer);
 router.put('/bank-accounts/:id/default',require('../../services/adminBankTransactions').setDefault);
+router.get('/bank-notify', require('../../services/adminBankTransactions').notifySettings);
+router.put('/bank-notify', require('../../services/adminBankTransactions').saveNotifyAccount);
+router.post('/bank-notify/key', require('../../services/adminBankTransactions').newNotifyKey);
 router.get('/registration-settings', require('../../services/registrationSettings').show);
 router.put('/registration-settings', require('../../services/registrationSettings').update);
 router.get('/weight-changes', require('../../services/adminWeightChanges').list);

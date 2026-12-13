@@ -38,11 +38,7 @@
                 <td class="bank-content">${esc(row.content || 'Không có nội dung')}<small>Mã GD: ${esc(row.reference || 'Chưa có')}</small></td></tr>`).join('')
                 : '<tr><td colspan="4" class="text-center muted py-4">Không có giao dịch phù hợp.</td></tr>';
             find('[data-bank-page]').textContent = `Trang ${page}/${pages} · ${result.summary.count} giao dịch`;
-            const reader = result.reader;
-            const state = reader.state === 'connected' ? (reader.stale ? 'Đồng bộ đang chậm' : 'Đang kết nối')
-                : reader.state === 'paused_after_errors' ? 'Bộ đọc đã tạm dừng do lỗi'
-                : ['awaiting_auth','auth_required'].includes(reader.state) ? 'Cần xác thực đăng nhập ngân hàng' : reader.state === 'storage_error' ? 'Chưa lưu được giao dịch vào DB' : reader.state === 'waiting_for_credentials' ? 'Đang chờ cấu hình tài khoản' : reader.state === 'partially_connected' ? 'Một số tài khoản chưa kết nối' : 'Bộ đọc chưa kết nối';
-            setStatus(`${state}${reader.account ? ' · '+bankNames[activeBank]+' ' + reader.account : ''} · Đồng bộ gần nhất: ${dateTime(reader.lastSuccess)}`, reader.stale || reader.state !== 'connected');
+            setStatus('Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh'}));
         } catch (error) {
             if (requestId !== sequence || error.name === 'AbortError') return;
             setStatus(error.message, true);
@@ -69,7 +65,6 @@
         page = 1; void load();
     });
     const accountForm = find('[data-bank-account-form]');
-    const stateLabels = {awaiting_auth:'Đang chờ OTP/xác nhận',auth_required:'Cần đăng nhập lại',connected: 'Đã kết nối', pending: 'Chờ kết nối', read_error: 'Lỗi đọc giao dịch', paused_after_errors: 'Đã tạm dừng do lỗi', storage_error: 'Chưa lưu được vào DB'};
     function accountMessage(text, error = false) {
         const el = find('[data-bank-account-message]'); el.textContent = text; el.classList.toggle('text-danger', error);
     }
@@ -87,11 +82,8 @@
             const result = await accountRequest('/api/admin/bank-accounts?bank='+encodeURIComponent(bank));
             if(seq!==accountSequence||bank!==activeBank)return;
             find('[data-bank-accounts]').innerHTML = result.accounts.length ? result.accounts.map(a => `<div class="bank-account-row" data-bank-row-code="${esc(a.bank)}">
-                <div><strong>${esc(a.label)}${a.isDefault?' <span class="bank-default-badge">Mặc định gửi QR</span>':''}</strong><span>${esc(a.bankName||bankNames[a.bank]||a.bank)} ${esc(a.account)} · ${esc(stateLabels[a.state] || 'Chưa kết nối')}</span>
-                <small>Đồng bộ: ${esc(dateTime(a.lastSuccess))}</small></div>
+                <div><strong>${esc(a.label)}${a.isDefault?' <span class="bank-default-badge">Mặc định gửi QR</span>':''}</strong><span>${esc(a.bankName||bankNames[a.bank]||a.bank)} ${esc(a.account)}</span></div>
                 <div class="bank-account-actions">
-                ${['read_error','paused_after_errors','auth_required'].includes(a.state)?`<button type="button" data-bank-reconnect="${esc(a.id)}" data-bank-label="${esc(a.label)}" data-bank-code="${esc(a.bank)}">Đăng nhập lại</button>`:''}
-                ${['awaiting_auth','auth_required'].includes(a.state)?`<button type="button" data-bank-auth="${esc(a.id)}" data-bank-label="${esc(a.label)}" data-bank-code="${esc(a.bank)}">Xác thực</button>`:''}
                 ${!a.isDefault?`<button type="button" data-bank-default="${esc(a.id)}">Dùng để gửi QR</button>`:''}
                 <button type="button" class="text-danger" data-bank-delete="${esc(a.id)}" data-bank-label="${esc(a.label)}">Xóa</button></div></div>`).join('')
                 : '<p class="muted">Chưa có tài khoản ngân hàng này. Bấm Thêm tài khoản để bắt đầu.</p>';
@@ -104,14 +96,14 @@
         try {
             await accountRequest('/api/admin/bank-accounts', {method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(accountForm)))});
             accountForm.reset();accountForm.elements.bank.value=activeBank; find('.bank-account-add').open = false;
-            accountMessage('Đã thêm tài khoản. Bộ đọc sẽ thử kết nối trong ít phút.');
+            accountMessage('Đã thêm tài khoản.');
         } catch (error) {accountMessage(error.message, true);}
-        finally {accountForm.elements.password.value = ''; button.disabled = false; accountsBusy = false;}
+        finally {button.disabled = false; accountsBusy = false;}
         await loadAccounts(); if (active) void load(true);
     });
     find('[data-bank-accounts]').addEventListener('click', async event => {
         const button = event.target.closest('[data-bank-delete]'); if (!button || accountsBusy) return;
-        if (!window.confirm(`Xóa tài khoản ${button.dataset.bankLabel}? Bộ đọc sẽ ngừng theo dõi; lịch sử đã lưu vẫn được giữ.`)) return;
+        if (!window.confirm(`Xóa tài khoản ${button.dataset.bankLabel}? Lịch sử đã lưu vẫn được giữ.`)) return;
         accountsBusy = true; button.disabled = true;
         try {
             await accountRequest('/api/admin/bank-accounts/' + encodeURIComponent(button.dataset.bankDelete), {method: 'DELETE'});
@@ -120,69 +112,58 @@
         finally {accountsBusy = false; button.disabled = false;}
         await loadAccounts(); if (active) void load(true);
     });
-    const authDialog=find('[data-bank-auth-modal]'),loginForm=find('[data-bank-login-form]'),verifyForm=find('[data-bank-verify-form]');
-    let authAccount=null,authChallenge=null,authEpoch=0;
-    async function pollAuth() {
-        if(!authDialog.open||!authAccount)return;
-        const id=authAccount,epoch=authEpoch;
-        try {
-            const result=await accountRequest('/api/admin/bank-accounts/'+encodeURIComponent(id)+'/auth');
-            if(!authDialog.open||id!==authAccount||epoch!==authEpoch)return;
-            const auth=result.auth;find('[data-bank-auth-message]').textContent=auth.message||'Đang xác thực…';
-            if(authChallenge?.id!==auth.id)verifyForm.elements.value.value='';authChallenge=auth;
-            verifyForm.hidden=!['captcha','otp'].includes(auth.kind);
-            find('[data-bank-verify-label]').firstChild.textContent=auth.kind==='otp'?'OTP đăng nhập':'Ký tự trong ảnh';
-            verifyForm.elements.value.inputMode=auth.kind==='otp'?'numeric':'text';
-            const image=find('[data-bank-captcha]');image.hidden=!auth.image;
-            if(auth.image&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(auth.image))image.src=auth.image;else image.removeAttribute('src');
-        } catch(e){if(epoch===authEpoch)find('[data-bank-auth-message]').textContent=e.message;}
-    }
-    function openAuth(button) {
-        authAccount=button.dataset.bankReconnect||button.dataset.bankAuth;authChallenge=null;authEpoch++;
-        loginForm.reset();verifyForm.reset();verifyForm.hidden=true;
-        find('[data-bank-auth-browser]').hidden=button.dataset.bankCode!=='vietcombank';
-        find('[data-bank-auth-title]').textContent=button.dataset.bankLabel||'Đăng nhập ngân hàng';
-        find('[data-bank-auth-message]').textContent='Đang kiểm tra kết nối…';authDialog.showModal();void pollAuth();
-    }
-    find('[data-bank-auth-close]').addEventListener('click',()=>authDialog.close());
-    authDialog.addEventListener('close',()=>{authEpoch++;authAccount=null;authChallenge=null;loginForm.reset();verifyForm.reset();find('[data-bank-captcha]').removeAttribute('src');void loadAccounts();});
-    loginForm.addEventListener('submit',async event=>{
-        event.preventDefault();if(!authAccount||accountsBusy)return;
-        const id=authAccount,epoch=authEpoch,values=Object.fromEntries(new FormData(loginForm));
-        if(!values.browserId)delete values.browserId;
-        accountsBusy=true;loginForm.querySelector('button').disabled=true;
-        try{await accountRequest('/api/admin/bank-accounts/'+encodeURIComponent(id)+'/reconnect',{method:'POST',body:JSON.stringify(values)});
-            if(epoch===authEpoch)find('[data-bank-auth-message]').textContent='Đã yêu cầu đăng nhập lại. Đợi ít giây để hiện bước xác thực nếu ngân hàng yêu cầu.';
-        }catch(e){if(epoch===authEpoch)find('[data-bank-auth-message]').textContent=e.message;}
-        finally{loginForm.elements.password.value='';loginForm.querySelector('button').disabled=false;accountsBusy=false;}
-    });
-    verifyForm.addEventListener('submit',async event=>{
-        event.preventDefault();if(!authAccount||!authChallenge?.id||accountsBusy)return;
-        const id=authAccount,epoch=authEpoch,value=verifyForm.elements.value.value.trim();if(!value)return;
-        accountsBusy=true;verifyForm.querySelector('button').disabled=true;
-        try{await accountRequest('/api/admin/bank-accounts/'+encodeURIComponent(id)+'/auth',{method:'POST',body:JSON.stringify({challengeId:authChallenge.id,value})});
-            if(epoch===authEpoch)find('[data-bank-auth-message]').textContent='Đã gửi xác thực, đang chờ ngân hàng…';
-        }catch(e){if(epoch===authEpoch)find('[data-bank-auth-message]').textContent=e.message;}
-        finally{verifyForm.elements.value.value='';verifyForm.querySelector('button').disabled=false;accountsBusy=false;}
-    });
     find('[data-bank-accounts]').addEventListener('click',async event=>{
-        const login=event.target.closest('[data-bank-reconnect],[data-bank-auth]');if(login&&!accountsBusy){openAuth(login);return;}
         const button=event.target.closest('[data-bank-default]');if(!button||accountsBusy)return;
         accountsBusy=true;button.disabled=true;
         try{await accountRequest('/api/admin/bank-accounts/'+encodeURIComponent(button.dataset.bankDefault)+'/default',{method:'PUT',body:'{}'});accountMessage('Đã chọn làm tài khoản mặc định gửi QR. QR đã gửi trước đó giữ nguyên tài khoản nhận tiền.');}
         catch(e){accountMessage(e.message,true);}
         finally{accountsBusy=false;button.disabled=false;}await loadAccounts();
     });
-    setInterval(()=>{if(authDialog.open&&!document.hidden)void pollAuth();},5000);
+    const notifyForm = find('[data-notify-form]'), notifyKey = find('[data-notify-key]'), notifyUrl = find('[data-notify-url]');
+    function notifyMessage(text, danger = false) {const el = find('[data-notify-message]'); el.textContent = text; el.classList.toggle('text-danger', danger);}
+    async function loadNotify() {
+        const bank = activeBank;
+        try {
+            const result = await accountRequest('/api/admin/bank-notify?bank=' + encodeURIComponent(bank));
+            if (bank !== activeBank) return;
+            notifyForm.elements.account.value = result.account || '';
+            notifyKey.value = result.key || '';
+            notifyUrl.value = location.origin + '/bank-notify';
+            notifyMessage(result.account ? '' : 'Chưa khai số tài khoản nhận thông báo của ' + bankNames[bank] + '.');
+        } catch (error) {notifyMessage(error.message, true);}
+    }
+    notifyForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+            await accountRequest('/api/admin/bank-notify', {method: 'PUT', body: JSON.stringify({bank: activeBank, account: notifyForm.elements.account.value})});
+            notifyMessage('Đã lưu số tài khoản.');
+        } catch (error) {notifyMessage(error.message, true);}
+    });
+    find('[data-notify-show]').addEventListener('click', event => {
+        const hidden = notifyKey.type === 'password';
+        notifyKey.type = hidden ? 'text' : 'password';
+        event.currentTarget.textContent = hidden ? 'Ẩn key' : 'Hiện key';
+    });
+    find('[data-notify-regenerate]').addEventListener('click', async () => {
+        if (!confirm('Tạo key mới? Shortcut đang dùng key cũ sẽ ngừng hoạt động cho tới khi bạn cập nhật key mới.')) return;
+        try {
+            const result = await accountRequest('/api/admin/bank-notify/key', {method: 'POST', body: '{}'});
+            notifyKey.value = result.key;
+            notifyMessage('Đã tạo key mới. Hãy cập nhật key trong Phím tắt.');
+        } catch (error) {notifyMessage(error.message, true);}
+    });
+    panel.querySelectorAll('[data-notify-copy]').forEach(button => button.addEventListener('click', async () => {
+        const value = button.dataset.notifyCopy === 'key' ? notifyKey.value : notifyUrl.value;
+        try {await navigator.clipboard.writeText(value); notifyMessage('Đã chép.');} catch (_) {notifyMessage('Trình duyệt không cho chép tự động. Hãy chọn và chép thủ công.', true);}
+    }));
     function selectBank(bank) {
         if(!bankNames[bank]||accountsBusy)return;
         activeBank=bank;page=1;accountSequence++;
         panel.querySelectorAll('[data-bank-tab]').forEach(b=>{const on=b.dataset.bankTab===bank;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
         panel.querySelectorAll('[data-bank-title]').forEach(el=>el.textContent=bankNames[bank]);
-        accountForm.elements.bank.value=bank;accountForm.elements.browserId.value='';
-        find('[data-vcb-browser]').hidden=bank!=='vietcombank';
+        accountForm.elements.bank.value=bank;
         form.elements.account.value='';find('[data-bank-accounts]').textContent='Đang tải tài khoản…';
-        void loadAccounts();if(active)void load();
+        void loadAccounts();void loadNotify();if(active)void load();
     }
     panel.querySelectorAll('[data-bank-tab]').forEach(b=>{
         b.addEventListener('click',()=>selectBank(b.dataset.bankTab));
@@ -191,7 +172,7 @@
             event.preventDefault();tabs[index].focus();selectBank(tabs[index].dataset.bankTab);
         });
     });
-    function activate(view) {active = view === 'bank'; if (active) {void loadAccounts(); void load();} else {sequence++; controller?.abort();}}
+    function activate(view) {active = view === 'bank'; if (active) {void loadAccounts(); void loadNotify(); void load();} else {sequence++; controller?.abort();}}
     root.addEventListener('admin-view-change', event => activate(event.detail.view));
     activate(root.querySelector('.sidebar .nav-item.active')?.dataset.view);
     setInterval(() => {if (active && !document.hidden) {void loadAccounts(); void load(true);}}, 30000);

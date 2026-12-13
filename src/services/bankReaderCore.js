@@ -40,14 +40,14 @@ function guardClient(mb) {
     let requests = 0, logins = 0;
     const login = mb.login.bind(mb), request = mb.client.request.bind(mb.client);
     mb.login = async () => {
-        if (++logins > 2) throw Object.assign(new Error('Login limit'), {code: 'AUTH_LIMIT'});
+        if (++logins > 8) throw Object.assign(new Error('Login limit'), {code: 'AUTH_LIMIT'});
         return login();
     };
     mb.client.request = options => {
         if (options.method !== 'POST' || !ALLOWED.has(options.path)) {
             throw Object.assign(new Error('Read-only endpoint blocked'), {code: 'READ_ONLY_BLOCK'});
         }
-        if (++requests > 12) throw Object.assign(new Error('Request limit'), {code: 'REQUEST_LIMIT'});
+        if (++requests > 40) throw Object.assign(new Error('Request limit'), {code: 'REQUEST_LIMIT'});
         return request({...options, headersTimeout: 15000, bodyTimeout: 15000});
     };
     return () => {requests = 0; logins = 0;};

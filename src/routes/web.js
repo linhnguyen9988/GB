@@ -25,6 +25,7 @@ const registerViettelWebhook = require('./webhooks/viettel.webhook');
 const registerFacebookWebhook = require('./webhooks/facebook.webhook');
 const registerStreamlabsWebhook = require('./webhooks/streamlabs.webhook');
 const registerStreamlabsAlertWebhook = require('./webhooks/streamlabsAlert.webhook');
+const registerBankNotifyWebhook = require('./webhooks/bankNotify.webhook');
 
 let router = express.Router();
 
@@ -34,6 +35,7 @@ let initWebRoutes = (app) => {
     registerFacebookWebhook(router);
     registerStreamlabsWebhook(router);
     registerStreamlabsAlertWebhook(router);
+    registerBankNotifyWebhook(router);
 
     router.use(require('../middleware/routePermissions'));
     registerMessagesRoutes(router);

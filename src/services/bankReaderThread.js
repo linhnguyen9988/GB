@@ -102,7 +102,7 @@ async function run() {
                             continue;
                         }
                         client.failures++;
-                        if (/Login failed|biometric/i.test(error.message || '') || error.code === 'AUTH_LIMIT') {
+                        if (/Login failed|biometric/i.test(error.message || '')) {
                             client.failures = 3; client.session.authPaused = true;
                         }
                         Object.assign(client, {state: client.failures >= 3 ? 'paused_after_errors' : 'read_error',
