@@ -47,15 +47,49 @@ async function findMappedCustomer(session, uid) {
     });
 }
 
-async function saveMessage(conn, { mid, customerId, pageId, text, image, timestamp, actor, isRead = 0, template = null, accountId, threadId }) {
+async function saveMessage(conn, { mid, customerId, pageId, text, image, timestamp, actor, isRead = 0, template = null, accountId, threadId, reply = null }) {
     return conn.query(
         `INSERT IGNORE INTO messaging
-            (messid, sender, recipient, message, image, time, timestamp, is_echo, sent_by_user_id, sent_by_username, isread, channel, template_json, zalo_account_id, zalo_thread_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'zalo', ?, ?, ?)`,
+            (messid, sender, recipient, message, image, time, timestamp, is_echo, sent_by_user_id, sent_by_username, isread, channel, template_json, zalo_account_id, zalo_thread_id,
+             reply_to_mid, reply_to_text, reply_to_image, reply_to_sender)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'zalo', ?, ?, ?, ?, ?, ?, ?)`,
         [mid, actor ? pageId : customerId, actor ? customerId : pageId, text || null, image || null,
             new Date(timestamp).toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }), timestamp,
-            actor ? 1 : 0, actor?.id ?? null, actor?.username ?? null, isRead, template ? JSON.stringify(template) : null, accountId, threadId]
+            actor ? 1 : 0, actor?.id ?? null, actor?.username ?? null, isRead, template ? JSON.stringify(template) : null, accountId, threadId,
+            reply?.mid ?? null, reply?.text ?? null, reply?.image ?? null, reply?.sender ?? null]
     );
+}
+
+function quoteImage(attach) {
+    if (!attach) return null;
+    let data = attach;
+    if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch (_) { return null; }
+    }
+    const url = [data?.thumbUrl, data?.thumb, data?.hdUrl, data?.normalUrl, data?.href].find(v => typeof v === 'string' && /^https:\/\//i.test(v));
+    return url ? url.slice(0, 1000) : null;
+}
+
+async function readQuote(conn, session, uid, customer, quote) {
+    if (!quote || typeof quote !== 'object') return null;
+    const ids = [eventId(quote.globalMsgId), eventId(quote.cliMsgId) && 'c:' + eventId(quote.cliMsgId)]
+        .filter(id => id && id !== '0' && id !== 'c:0' && id.length <= 64);
+    let mid = null, stored = null;
+    if (ids.length) {
+        const [[receipt]] = await conn.query(
+            'SELECT send_key FROM gb_zalo_chat_receipt WHERE account_id = ? AND thread_id = ? AND message_id IN (?) AND send_key IS NOT NULL LIMIT 1',
+            [session.accountId, uid, ids]
+        );
+        if (receipt?.send_key) {
+            mid = 'zalo:' + receipt.send_key;
+            [[stored]] = await conn.query("SELECT message, image FROM messaging WHERE messid = ? AND channel = 'zalo' LIMIT 1", [mid]);
+        }
+    }
+    const text = stored?.message || (typeof quote.msg === 'string' && quote.msg.trim() ? quote.msg.trim() : null);
+    const image = stored?.image ? stored.image.split(';')[0] || null : quoteImage(quote.attach);
+    if (!mid && !text && !image) return null;
+    const fromShop = eventId(quote.ownerId) === session.accountId;
+    return { mid, text: text && text.length > 200 ? text.slice(0, 200) + '…' : text, image, sender: fromShop ? customer.page_id : customer.customer_id };
 }
 
 async function withTransaction(write) {
@@ -276,8 +310,9 @@ async function receiveMessage(session, event) {
     await withTransaction(async conn => {
         const receipt = await reactions.linkMessage(conn, session.accountId, uid, ids, keyFor(session.accountId, uid, msgId));
         mid = 'zalo:' + receipt.key;
+        const reply = await readQuote(conn, session, uid, customer, event.data?.quote).catch(() => null);
         const [saved] = await saveMessage(conn, { mid, accountId: session.accountId, threadId: uid, customerId: customer.customer_id, pageId: customer.page_id,
-            text, image, template, timestamp, isRead: receipt.isRead,
+            text, image, template, timestamp, isRead: receipt.isRead, reply,
             actor: event.isSelf ? { id: null, username: 'Zalo' } : null });
         inserted = saved.affectedRows > 0;
         await reactions.projectReactions(conn, session.accountId, uid, mid);
