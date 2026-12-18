@@ -25,6 +25,7 @@ function headOf(text) {
 
 function classify(text) {
     const head = headOf(text);
+    if (/\bTKTT\s*:\s*\d/i.test(head)) return "card-mirror";
     if (promoMarkers.test(head)) return 'promo';
     if (!transactionMarkers.test(head)) return 'not-transaction';
     return null;
