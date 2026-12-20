@@ -56,6 +56,14 @@ async function main() {
     const stats = { rows: 0, moved: 0, gone: 0, mismatch: 0, noPage: 0, filesDeleted: 0 };
     let lastId = FROM_ID;
     let samples = 0;
+    const [[{ total }]] = await db.query(
+        "SELECT COUNT(*) AS total FROM messaging WHERE id > ? AND image IS NOT NULL AND image <> '' " +
+        "AND (channel IS NULL OR channel = 'facebook') AND messid IS NOT NULL AND messid NOT LIKE 'zalo:%' " +
+        "AND (image LIKE '%cloudinary%' OR image LIKE '%/images/messpic/%' OR image LIKE '%fbcdn%' OR image LIKE '%fbsbx%')", [FROM_ID]);
+    const [replyRows] = await db.query("SELECT DISTINCT reply_to_mid FROM messaging WHERE reply_to_mid IS NOT NULL AND reply_to_image IS NOT NULL AND reply_to_image <> ''");
+    const replied = new Set(replyRows.map(r => r.reply_to_mid));
+    const started = Date.now();
+    console.log('[FB media] Số tin cần xem:', total, '(mỗi tin ~0,5 giây, dự kiến ~' + Math.ceil(total * 0.5 / 60) + ' phút)');
     console.log(APPLY ? '[FB media] Đang chuyển dữ liệu (ghi DB)' : '[FB media] Chạy thử, không ghi DB. Thêm --apply để ghi.');
     while (true) {
         const [rows] = await db.query(
@@ -69,6 +77,7 @@ async function main() {
             const entries = String(row.image).split(';').map(s => s.trim()).filter(Boolean);
             if (!entries.some(needsMove)) continue;
             stats.rows++;
+            if (stats.rows % 20 === 0) console.log('[FB media]', stats.rows + '/' + total, 'id', row.id, '| chuyển', stats.moved, '| giữ link cũ', stats.gone + stats.mismatch, '|', Math.round((Date.now() - started) / 1000) + 's');
             const pageid = pageIds.has(String(row.sender)) ? String(row.sender) : pageIds.has(String(row.recipient)) ? String(row.recipient) : null;
             if (!pageid) { stats.noPage++; continue; }
             let items;
@@ -94,7 +103,7 @@ async function main() {
             if (!APPLY) continue;
             const [result] = await db.query('UPDATE messaging SET image = ? WHERE id = ? AND image = ?', [newImage, row.id, row.image]);
             if (!result.affectedRows) continue;
-            await db.query('UPDATE messaging SET reply_to_image = ? WHERE reply_to_mid = ? AND reply_to_image = ?', [next[0], row.messid, entries[0]]);
+            if (replied.has(row.messid)) await db.query('UPDATE messaging SET reply_to_image = ? WHERE reply_to_mid = ? AND reply_to_image = ?', [next[0], row.messid, entries[0]]);
             if (DELETE_LOCAL) {
                 for (const entry of entries) {
                     const m = /\/images\/messpic\/([\w.-]+)$/.exec(entry);
