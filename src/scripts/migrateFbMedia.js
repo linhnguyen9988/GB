@@ -1,4 +1,5 @@
 'use strict';
+process.env.CHROME_PREWARM = '0';
 const fs = require('fs');
 const path = require('path');
 const db = require('../configs/DBConnection');
