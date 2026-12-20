@@ -168,6 +168,8 @@ module.exports = function registerFacebookWebhook(router) {
                         //console.log('[FB webhook raw attachments]', JSON.stringify(attachments));
                         var imageList = [];
                         var seenAttUrls = {};
+                        var mediaCount = 0;
+                        var fbFileName = (u) => { try { return new URL(u).pathname.split('/').pop(); } catch (_) { return ''; } };
                         var pushUnique = (val) => { if (val && imageList.indexOf(val) === -1) imageList.push(val); };
 
                         var mapBtn = (b) => ({
@@ -255,6 +257,7 @@ module.exports = function registerFacebookWebhook(router) {
 
                             var url = (att.payload && att.payload.url) ? att.payload.url : null;
                             if (!url) continue;
+                            var mediaIndex = mediaCount++;
 
                             if (seenAttUrls[url]) continue;
                             seenAttUrls[url] = true;
@@ -283,6 +286,8 @@ module.exports = function registerFacebookWebhook(router) {
                                     var isLike = ['39178562_1505197616293642', '851587_369239346556147', '851582_369239386556143'].some(id => url.includes(id));
                                     if (isLike) {
                                         pushUnique('/images/messpic/like.jpg');
+                                    } else if (messid && pageid) {
+                                        pushUnique('/api/messages/fb-media/' + pageid + '/' + encodeURIComponent(messid) + '/' + mediaIndex + '.jpg?f=' + encodeURIComponent(fbFileName(url)));
                                     } else {
                                         currentCloud = getNextCloudinary();
 
