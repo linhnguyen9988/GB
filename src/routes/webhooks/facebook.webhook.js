@@ -15,6 +15,7 @@ const { download, downloadAvatar } = require('../../utils/download');
 const { emitReactionSummary } = require('../../services/reactionService');
 const { formatFbTime } = require('../../utils/dateTime');
 const { getNextCloudinary } = require('../../services/cloudinaryService');
+const fbMedia = require('../../services/fbMediaService');
 const { getPageToken } = require('../../services/pageTokenService');
 const { tryInsertMessageAsComment } = require('../../services/commentService');
 
@@ -169,7 +170,6 @@ module.exports = function registerFacebookWebhook(router) {
                         var imageList = [];
                         var seenAttUrls = {};
                         var mediaCount = 0;
-                        var fbFileName = (u) => { try { return new URL(u).pathname.split('/').pop(); } catch (_) { return ''; } };
                         var pushUnique = (val) => { if (val && imageList.indexOf(val) === -1) imageList.push(val); };
 
                         var mapBtn = (b) => ({
@@ -283,11 +283,11 @@ module.exports = function registerFacebookWebhook(router) {
                             if (contentType.startsWith('image/')) {
                                 var currentCloud = null;
                                 try {
-                                    var isLike = ['39178562_1505197616293642', '851587_369239346556147', '851582_369239386556143'].some(id => url.includes(id));
+                                    var isLike = fbMedia.LIKE_IDS.some(id => url.includes(id));
                                     if (isLike) {
                                         pushUnique('/images/messpic/like.jpg');
                                     } else if (messid && pageid) {
-                                        pushUnique('/api/messages/fb-media/' + pageid + '/' + encodeURIComponent(messid) + '/' + mediaIndex + '.jpg?f=' + encodeURIComponent(fbFileName(url)));
+                                        pushUnique(fbMedia.mediaPath(pageid, messid, mediaIndex, 'jpg', url));
                                     } else {
                                         currentCloud = getNextCloudinary();
 
@@ -308,6 +308,8 @@ module.exports = function registerFacebookWebhook(router) {
                                         pushUnique(url);
                                     }
                                 }
+                            } else if ((contentType.startsWith('video/') || contentType.startsWith('audio/')) && messid && pageid) {
+                                pushUnique(fbMedia.mediaPath(pageid, messid, mediaIndex, contentType.startsWith('audio/') ? 'mp3' : 'mp4', url));
                             } else if (contentType.startsWith('video/') || contentType.startsWith('audio/')) {
                                 try {
                                     var ext = await download(url, picname, MESSPIC_DIR);

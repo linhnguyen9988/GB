@@ -6,9 +6,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const { deliver } = require('../../services/chatDeliveryService');
-const axios = require('axios');
-const { getPageToken } = require('../../services/pageTokenService');
-const { withFacebookAppSecretProof } = require('../../services/facebookAppSecretProof');
+const { fileName: fbMediaName, fetchMediaUrls } = require('../../services/fbMediaService');
 
 router.get('/zalo-image/:key', auth, async (req, res) => {
   if (!/^[a-f0-9]{64}$/.test(req.params.key)) return res.sendStatus(404);
@@ -27,26 +25,6 @@ router.get('/zalo-image/:key', auth, async (req, res) => {
   }
 });
 
-const fbMediaCache = new Map();
-const fbMediaName = url => { try { return new URL(url).pathname.split('/').pop(); } catch (_) { return ''; } };
-
-async function fbMediaUrls(pageid, messid) {
-  const hit = fbMediaCache.get(messid);
-  if (hit && hit.exp > Date.now()) return hit.urls;
-  const token = await getPageToken(pageid);
-  if (!token) return null;
-  const { data } = await axios.get('https://graph.facebook.com/v23.0/' + encodeURIComponent(messid), {
-    params: withFacebookAppSecretProof(token, { fields: 'attachments{image_data,video_data,file_url}', access_token: token }),
-    timeout: 15000
-  });
-  const urls = (data?.attachments?.data || [])
-    .map(a => a.image_data?.url || a.video_data?.url || a.file_url || '')
-    .filter(Boolean);
-  if (fbMediaCache.size > 5000) fbMediaCache.clear();
-  fbMediaCache.set(messid, { urls, exp: Date.now() + 45 * 60 * 1000 });
-  return urls;
-}
-
 router.get('/fb-media/:pageid/:messid/:file', auth, async (req, res) => {
   const { pageid, messid } = req.params;
   const index = Number((/^(\d{1,2})\.(jpg|mp4|mp3)$/.exec(req.params.file) || [])[1]);
@@ -54,8 +32,9 @@ router.get('/fb-media/:pageid/:messid/:file', auth, async (req, res) => {
   try {
     const [[row]] = await db.query('SELECT 1 AS ok FROM messaging WHERE messid = ? AND (sender = ? OR recipient = ?) LIMIT 1', [messid, pageid, pageid]);
     if (!row) return res.sendStatus(404);
-    const urls = await fbMediaUrls(pageid, messid);
-    if (!urls) return res.sendStatus(404);
+    const items = await fetchMediaUrls(pageid, messid);
+    if (!items) return res.sendStatus(404);
+    const urls = items.map(item => item.url);
     const name = String(req.query.f || '');
     const url = (name && urls.find(u => fbMediaName(u) === name)) || urls[index];
     if (!url || !/^https:\/\//i.test(url)) return res.sendStatus(404);
