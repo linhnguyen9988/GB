@@ -94,7 +94,7 @@ function contactCard(data) {
     return {
         text: name ? `[Danh thiếp] ${name}` : '[Danh thiếp Zalo]',
         image: qr,
-        template: { template_type: 'zalo_media', attachments: [{ url: qr, kind: 'image', name: name ? `QR ${name}` : 'QR danh thiếp' }] }
+        template: { template_type: 'zalo_media', contact: true, attachments: [{ url: qr, kind: 'image', name: name ? `QR ${name}` : 'QR danh thiếp' }] }
     };
 }
 

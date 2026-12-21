@@ -320,7 +320,7 @@ async function receiveMessage(session, event) {
     await require('./adminZaloChat').linked(session, uid, msgId, mid).catch(error => {
         console.warn('[Zalo Chat] Chưa đối chiếu được tin đã liên kết:', error.code || error.name);
     });
-    if (inserted && !event.isSelf && text && template?.template_type !== 'zalo_system') {
+    if (inserted && !event.isSelf && text && template?.template_type !== 'zalo_system' && !template?.contact) {
         await require('./commentService').tryInsertMessageAsComment(
             customer.customer_id, uid, text, timestamp, customer.page_id,
             require('../socket').getIo(), { channel: 'zalo', messageId: mid });
