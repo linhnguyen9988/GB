@@ -86,12 +86,26 @@ function readSystemNotice(msgType, content, eventData = null, peerName = '') {
   } };
 }
 
+function contactCard(data) {
+    const info = asObject(data?.description) || asObject(data?.params);
+    const qr = mediaUrl(info?.qrCodeUrl);
+    if (!qr) return null;
+    const name = typeof data?.title === 'string' ? data.title.trim().slice(0, 200) : '';
+    return {
+        text: name ? `[Danh thiếp] ${name}` : '[Danh thiếp Zalo]',
+        image: qr,
+        template: { template_type: 'zalo_media', attachments: [{ url: qr, kind: 'image', name: name ? `QR ${name}` : 'QR danh thiếp' }] }
+    };
+}
+
 function readZaloContent(msgType, content, eventData = null, peerName = '') {
   const systemNotice = readSystemNotice(msgType, content, eventData, peerName);
   if (systemNotice) return systemNotice;
   const kind = mediaTypes[msgType];
     const data = asObject(content);
     if (!kind) {
+        const card = contactCard(data);
+        if (card) return card;
         if (typeof content === 'string') return { text: content.slice(0, 8000), image: null, template: null };
         const url = mediaUrl(data?.href || data?.url);
         const title = typeof data?.title === 'string' ? data.title : '';
