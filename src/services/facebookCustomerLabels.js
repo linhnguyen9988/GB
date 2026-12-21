@@ -8,8 +8,7 @@ const labels = new Map([['bom hàng', 'Bom hàng'], ['xả hàng', 'Xả hàng']
 const isId = value => typeof value === 'string' && /^\d{1,32}$/.test(value);
 const invalidPsid = 'INVALID_PSID';
 const missingLegacyPsid = 'MISSING_LEGACY_PSID';
-const unavailablePsid = 'UNAVAILABLE_PSID';
-const blockedErrors = `'${invalidPsid}', '${missingLegacyPsid}', '${unavailablePsid}'`;
+const blockedErrors = `'${invalidPsid}', '${missingLegacyPsid}'`;
 const legacyUser = 'CAST(k.userid AS CHAR) = CAST(k.realfbid AS CHAR)';
 const labelPsid = `CASE WHEN ${legacyUser}
     THEN CASE WHEN CAST(k.psid AS CHAR) REGEXP '^[1-9][0-9]{0,31}$'
@@ -41,9 +40,7 @@ async function updateCustomers(where, keys, label, sql, values) {
                 `INSERT INTO gb_facebook_customer_label_sync (page_id, psid, desired_label, next_attempt_at)
                  VALUES ${jobs.map(() => '(?, ?, ?, UTC_TIMESTAMP())').join(', ')}
                  ON DUPLICATE KEY UPDATE desired_label = ?, revision = revision + 1,
-                     attempts = IF(last_error = '${unavailablePsid}', attempts, 0),
-                     next_attempt_at = IF(last_error = '${unavailablePsid}', next_attempt_at, UTC_TIMESTAMP()),
-                     last_error = IF(last_error = '${unavailablePsid}', last_error, NULL)`,
+                     attempts = 0, next_attempt_at = UTC_TIMESTAMP(), last_error = NULL`,
                 [...jobs.flat(), desired]
             );
         }
@@ -98,37 +95,15 @@ async function* labelPages(token, node) {
     } while (after);
 }
 
-async function readLabels(token, node) {
-    const result = [];
-    for await (const page of labelPages(token, node)) result.push(...page);
-    return result;
-}
-
-const pageLabelCache = new Map();
-const labelCacheMs = 60 * 60 * 1000;
-
-async function findPageLabel(token, pageId, desiredLabel) {
-    const key = `${pageId}:${desiredLabel}`;
-    const cached = pageLabelCache.get(key);
-    if (cached?.expiresAt > Date.now()) {
-        return cached.label;
-    }
-    pageLabelCache.delete(key);
+async function pageLabels(token, pageId) {
+    const found = new Map();
     for await (const page of labelPages(token, pageId)) {
         for (const label of page) {
             const name = managedLabel(label.page_label_name);
-            if (!name) continue;
-            const labelKey = `${pageId}:${name}`;
-            if (!(pageLabelCache.get(labelKey)?.expiresAt > Date.now())) {
-                pageLabelCache.set(labelKey, { label, expiresAt: Date.now() + labelCacheMs });
-            }
+            if (name && !found.has(name)) found.set(name, label);
         }
-        if (pageLabelCache.has(key)) return pageLabelCache.get(key).label;
     }
-    const label = await graph(token, 'POST', pageId, 'custom_labels', { page_label_name: desiredLabel });
-    if (!isId(label?.id)) throw new Error('LABEL_CREATION_UNCONFIRMED');
-    pageLabelCache.set(key, { label, expiresAt: Date.now() + labelCacheMs });
-    return label;
+    return found;
 }
 
 async function changeAssignment(token, method, id, psid) {
@@ -136,64 +111,26 @@ async function changeAssignment(token, method, id, psid) {
     if (result?.success !== true) throw new Error('LABEL_CHANGE_UNCONFIRMED');
 }
 
-async function removeLabelBatch(token, psid, labels) {
-    const batch = labels.map(label => ({
-        method: 'DELETE', relative_url: `${label.id}/label?${new URLSearchParams({ user: psid })}`
-    }));
-    let response;
-    try {
-        response = await axios.request({
-            method: 'POST', url: `${graphBase}/`, timeout: 8000,
-            data: new URLSearchParams({ access_token: token, batch: JSON.stringify(batch) })
-        });
-    } catch (error) {
-        throw describeGraphError(error, token, 'POST batch');
-    }
-    if (!Array.isArray(response.data) || response.data.length !== labels.length) {
-        throw new Error('LABEL_BATCH_UNCONFIRMED');
-    }
-    for (const [index, item] of response.data.entries()) {
-        let body;
-        try {
-            body = JSON.parse(item?.body);
-        } catch (_) {
-            throw new Error('LABEL_BATCH_UNCONFIRMED');
-        }
-        if (item.code >= 200 && item.code < 300 && body?.success === true) continue;
-        const error = new Error('LABEL_CHANGE_UNCONFIRMED');
-        error.response = { status: item.code, data: body };
-        throw describeGraphError(error, token, 'DELETE label', labels[index].id);
-    }
-}
-
 async function syncCustomer(job) {
     const token = await getPageToken(job.page_id);
     if (!token) throw new Error('PAGE_TOKEN_MISSING');
-    const current = await readLabels(token, job.psid);
+    const found = await pageLabels(token, job.page_id);
     let keepId;
     if (job.desired_label) {
-        let label = current.find(item => managedLabel(item.page_label_name) === job.desired_label);
+        let label = found.get(job.desired_label);
         if (!label) {
-            label = await findPageLabel(token, job.page_id, job.desired_label);
-            try {
-                await changeAssignment(token, 'POST', label.id, job.psid);
-            } catch (error) {
-                if (errorCode(error) === 'META_100_33' && error.labelNode === label.id) {
-                    pageLabelCache.delete(`${job.page_id}:${job.desired_label}`);
-                }
-                throw error;
-            }
+            label = await graph(token, 'POST', job.page_id, 'custom_labels', { page_label_name: job.desired_label });
+            if (!isId(label?.id)) throw new Error('LABEL_CREATION_UNCONFIRMED');
         }
+        await changeAssignment(token, 'POST', label.id, job.psid);
         keepId = label.id;
     }
-    const toRemove = current.filter(label => keepId ? label.id !== keepId : managedLabel(label.page_label_name) !== null);
-    const batchSize = 50;
-    for (let index = 0; index < toRemove.length; index += batchSize) {
-        const batch = toRemove.slice(index, index + batchSize);
-        if (batch.length === 1) {
-            await changeAssignment(token, 'DELETE', batch[0].id, job.psid);
-        } else {
-            await removeLabelBatch(token, job.psid, batch);
+    for (const label of found.values()) {
+        if (label.id === keepId) continue;
+        try {
+            await changeAssignment(token, 'DELETE', label.id, job.psid);
+        } catch (error) {
+            if (error.response?.data?.error?.code !== 100) throw error;
         }
     }
 }
@@ -269,14 +206,6 @@ async function runJob(pageId, psid) {
             await syncCustomer(job);
         } catch (error) {
             const code = errorCode(error);
-            if (code === 'META_100_33' && error.labelOperation === 'GET custom_labels' && error.labelNode === job.psid) {
-                await conn.query(
-                    'UPDATE gb_facebook_customer_label_sync SET last_error = ? WHERE page_id = ? AND psid = ? AND revision = ?',
-                    [unavailablePsid, ...key]
-                );
-                console.warn('[Nhãn Facebook]', 'Page', pageId, unavailablePsid, error.labelOperation);
-                return;
-            }
             if (error.response?.data?.error?.code === 100 && /^POST label$|^DELETE label$/.test(error.labelOperation) &&
                 /param psid is not a valid psid id/i.test(error.labelDetail || '')) {
                 await conn.query(
