@@ -37,7 +37,8 @@ function normalize(row) {
     const bank = bankCode(row.bank || 'mb');
     return [row.id, bank.toUpperCase(), accountId(row.accountNumber, bank), row.accountNumber, row.direction, row.amount, 'VND', occurredAt,
         row.reference, row.content, cleanSearch([row.reference, row.content, row.amount].join(' ')),
-        new Date(row.observedAt).toISOString().slice(0, 23).replace('T', ' '),row.timePrecision || 'second'];
+        new Date(row.observedAt).toISOString().slice(0, 23).replace('T', ' '),row.timePrecision || 'second',
+        Number.isSafeInteger(row.balanceAfter) && row.balanceAfter >= 0 ? row.balanceAfter : null];
 }
 function where(filters) {
     const clauses = ['occurred_at >= ?', 'occurred_at < DATE_ADD(?, INTERVAL 1 DAY)'], values = [filters.from, filters.to];
@@ -47,18 +48,32 @@ function where(filters) {
     if (filters.q) {clauses.push('LOCATE(?, search_text) > 0'); values.push(cleanSearch(filters.q));}
     return {sql: clauses.join(' AND '), values};
 }
+const balanceColumns = new WeakMap();
+function ensureBalanceColumns(db) {
+    if (!balanceColumns.has(db)) {
+        balanceColumns.set(db, (async () => {
+            const [columns] = await db.query('SHOW COLUMNS FROM gb_bank_transactions');
+            const names = new Set(columns.map(column => column.Field));
+            if (!names.has('balance_after')) await db.query('ALTER TABLE gb_bank_transactions ADD COLUMN balance_after BIGINT NULL');
+            if (!names.has('balance_state')) await db.query('ALTER TABLE gb_bank_transactions ADD COLUMN balance_state TINYINT NOT NULL DEFAULT 0');
+            if (!names.has('balance_gap')) await db.query('ALTER TABLE gb_bank_transactions ADD COLUMN balance_gap BIGINT NULL');
+        })().catch(error => {balanceColumns.delete(db); throw error;}));
+    }
+    return balanceColumns.get(db);
+}
 function createRepository(db) {
     return {
         async insertTransactions(rows) {
             const values = rows.map(normalize);
             if (!values.length) return;
+            await ensureBalanceColumns(db);
             const conn = await db.getConnection();
             try {
                 await conn.beginTransaction();
                 for (let start = 0; start < values.length; start += 200) {
                     await conn.query(`INSERT INTO gb_bank_transactions
                         (transaction_id, bank, account_id, account_number, direction, amount, currency, occurred_at,
-                         reference_code, description, search_text, observed_at, time_precision)
+                         reference_code, description, search_text, observed_at, time_precision, balance_after)
                          VALUES ? ON DUPLICATE KEY UPDATE transaction_id = gb_bank_transactions.transaction_id`, [values.slice(start, start + 200)]);
                 }
                 await conn.commit();
@@ -93,4 +108,4 @@ function createRepository(db) {
         }
     };
 }
-module.exports = {createRepository, validateFilters, normalize, bankDate, cleanSearch};
+module.exports = {createRepository, validateFilters, normalize, bankDate, cleanSearch, ensureBalanceColumns};

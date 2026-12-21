@@ -76,6 +76,7 @@ require('./services/zaloShipmentAlerts').start();
 require('./services/zaloCustomerChat').startListener();
 require('./services/facebookCustomerLabels').start();
 require('./services/chatPayments').start();
+require('./services/bankBalanceCheck').start();
 
 if (BEHIND_PROXY) {
     const server = http.createServer(app);

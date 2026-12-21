@@ -31,6 +31,15 @@ function classify(text) {
     return null;
 }
 
+const balancePattern = /(?:\bSD\b|S[oố]\s*d[uư](?:\s*cu[oố]i)?)\s*[:：]?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:VND|VNĐ|đ)/iu;
+
+function parseBalance(text) {
+    const match = balancePattern.exec(headOf(text));
+    if (!match) return null;
+    const value = Number(match[1].replace(/[.,]/g, ''));
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 function parseAmount(text) {
     const head = headOf(text);
     const signed = amountPattern.exec(head);
@@ -89,9 +98,9 @@ function parseNotification({text, bank, account, time}) {
         id: createHash('sha256').update(JSON.stringify([bank, account, 'notify', fingerprint])).digest('hex'),
         bank, source: bank + '-notify', accountNumber: account, direction: parsed.direction, amount: parsed.amount,
         currency: 'VND', occurredAt, timePrecision: 'second',
-        reference: 'notify:' + fingerprint.slice(0, 16), content: contentText,
+        reference: 'notify:' + fingerprint.slice(0, 16), content: contentText, balanceAfter: parseBalance(clean),
         observedAt: new Date().toISOString()
     };
 }
 
-module.exports = {parseNotification, parseAmount, classify};
+module.exports = {parseNotification, parseAmount, parseBalance, classify};
