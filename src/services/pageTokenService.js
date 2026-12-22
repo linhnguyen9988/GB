@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const DBConnection = require('../configs/DBConnection');
 const { getBrowser } = require('./browserService');
+const { noteTokenApp } = require('./facebookAppSecretProof');
 const META_APP_ID = process.env.FB_APP_ID || '1243895029872166';
 const META_APP_SECRET = process.env.FB_APP_SECRET || '';
 const REDIRECT_URI = process.env.FB_OAUTH_REDIRECT_URI || 'https://aodaigiabao.com/';
@@ -186,8 +187,12 @@ async function refreshPageTokensOnce(){
  console.log(r.ok?'[PageToken] Đã lấy lại token cho '+r.pages.length+' Page.':'[PageToken] Không lấy lại được: '+r.error);
  return r.ok;
 }
+async function getPageTokenRow(pageid){
+ try{const [rows]=await DBConnection.promise().query('SELECT accesstoken, app_id FROM pageinfo WHERE pageid = ? LIMIT 1',[pageid]);if(!rows.length)return null;noteTokenApp(rows[0].accesstoken,rows[0].app_id||null);return {token:rows[0].accesstoken,appId:rows[0].app_id||null};}
+ catch(error){console.error('Lỗi lấy accesstoken/app_id từ pageinfo:',error.message);return null;}
+}
 async function getPageToken(pageid){
- try{const [rows]=await DBConnection.promise().query('SELECT accesstoken FROM pageinfo WHERE pageid = ? LIMIT 1',[pageid]);return rows.length?rows[0].accesstoken:null;}
+ try{const [rows]=await DBConnection.promise().query('SELECT accesstoken, app_id FROM pageinfo WHERE pageid = ? LIMIT 1',[pageid]);if(!rows.length)return null;noteTokenApp(rows[0].accesstoken,rows[0].app_id||null);return rows[0].accesstoken;}
  catch(error){console.error('Lỗi lấy accesstoken từ pageinfo:',error.message);return null;}
 }
-module.exports={refreshPageTokensViaChrome,isTokenError,refreshPageTokensOnce,getPageToken,getLongLivedPageTokens,getPageTokenExpiryStatus};
+module.exports={refreshPageTokensViaChrome,isTokenError,refreshPageTokensOnce,getPageToken,getPageTokenRow,getLongLivedPageTokens,getPageTokenExpiryStatus};

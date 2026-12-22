@@ -4,6 +4,7 @@ const db = require('../../configs/DBConnection');
 const { requireAdmin } = require('../../middleware/jwtAuth');
 const { GetUserToken } = require('../../services/facebookService');
 const { getLongLivedPageTokens, getPageTokenExpiryStatus } = require('../../services/pageTokenService');
+const streamlabsPageToken = require('../../services/streamlabsPageToken');
 router.use(requireAdmin);
 router.use('/zalo-chat', require('./adminZaloChat'));
 router.get('/bank-transactions', require('../../services/adminBankTransactions').list);
@@ -36,6 +37,15 @@ router.post('/facebook/user-token', async (req, res) => {
  const result = await GetUserToken();
  if (!result.ok) return res.status(result.busy ? 409 : 502).json({ success: false, message: result.message });
  return res.json({ success: true, name: result.name });
+});
+router.post('/facebook/streamlabs-page-token', async (req, res) => {
+ const result = await streamlabsPageToken.runOnce('manual');
+ if (!result.ok) return res.status(502).json({ success: false, message: result.message });
+ return res.json({ success: true, pages: result.pages, account: result.account, message: result.message });
+});
+router.get('/facebook/streamlabs-page-token/log', async (req, res) => {
+ try { return res.json({ runs: await streamlabsPageToken.lastRuns(10) }); }
+ catch (_) { return res.status(500).json({ message: 'Không đọc được nhật ký lấy Page Token.' }); }
 });
 router.get('/users', async (req, res) => {
  try { const [users] = await db.query('SELECT id, username, fullname, role FROM users ORDER BY id'); res.json({ users }); }

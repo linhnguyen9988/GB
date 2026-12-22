@@ -106,8 +106,9 @@
 <section data-panel="tools" hidden>
   <div class="form-grid">
     <section class="panel form-panel"><h2>Facebook</h2><p>Đăng nhập bằng app Áo Dài Gia Bảo, đổi sang User Token dài hạn rồi cập nhật Page token.</p>
-      <div class="account-tools"><button type="button" class="btn btn-primary" onclick="GetUserToken(this)">Get User Token</button><button type="button" class="btn btn-outline-primary" onclick="TokenPage(this)">Lấy Page Token dài hạn</button></div>
+      <div class="account-tools"><button type="button" class="btn btn-primary" onclick="GetUserToken(this)">Get User Token</button><button type="button" class="btn btn-outline-primary" onclick="TokenPage(this)">Lấy Page Token dài hạn</button><button type="button" class="btn btn-outline-success" onclick="GetStreamlabsPageToken(this)">Page Token (Streamlabs)</button></div>
       <span class="badge text-bg-secondary mt-2" data-fb-page-token-badge hidden></span>
+      <div class="mt-3"><strong>10 lần lấy Page Token gần nhất</strong> <button type="button" class="btn btn-sm btn-link p-0 align-baseline" onclick="LoadStreamlabsLog()">làm mới</button><ul id="streamlabsLog" class="small mt-1 mb-0 ps-3"><li class="text-muted">Đang tải...</li></ul></div>
     </section>
     <section class="panel form-panel"><h2>Dữ liệu & tài khoản</h2><p>Địa chỉ vận chuyển và thông tin tài khoản quản trị.</p>
       <div class="account-tools"><button type="button" class="btn btn-outline-primary" onclick="GetAllAddress()">Cập nhật địa chỉ</button><button type="button" class="btn btn-outline-primary" onclick="OpenChangePass()">Đổi mật khẩu</button><button type="button" class="btn btn-outline-secondary" data-view="users">Quản lý tài khoản</button></div>
@@ -273,7 +274,7 @@
   };
 </script>
 <script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js"></script>
-<script src="/js/admin-dashboard.js?v=20261207-facebook-page-token-expiry"></script>
+<script src="/js/admin-dashboard.js?v=20261223b-token-expiry-mins"></script>
 <script src="/js/admin-management.js?v=20261122-registration"></script>
 <script src="/js/admin-bank.js?v=20261204-vietinbank"></script>
 <%- include('footer'); -%>

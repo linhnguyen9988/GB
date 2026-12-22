@@ -13,7 +13,7 @@ function qrUrl(amount,code,bank,accountNumber) {
  return `https://img.vietqr.io/image/${BANK_CODES[String(bank).toLowerCase()]}-${accountNumber}-qr_only.svg?amount=${amount}&addInfo=${code}`;
 }
 function containsCode(description,code) {
- return /^[A-Z0-9]{6}$/.test(code)&&new RegExp('(?:^|[^A-Z0-9])'+code+'(?:$|[^A-Z0-9])','i').test(String(description||''));
+ return /^[A-Z0-9]{6}$/.test(code)&&new RegExp(code+'(?:$|[^A-Z0-9])','i').test(String(description||''));
 }
 function money(amount) {return Number(amount).toLocaleString('vi-VN')+' ₫';}
 function qrMessage(row) {return `Chị quét mã QR để thanh toán ${money(row.amount)} giúp em nha.\n${require('./bankCatalog').BANKS[String(row.bank).toLowerCase()]} · ${row.account_number}\nNội dung chuyển khoản: ${row.code}`;}

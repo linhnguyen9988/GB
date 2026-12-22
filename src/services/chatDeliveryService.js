@@ -15,13 +15,9 @@ const { buildParts, sendDirectParts, sendPrivateParts } = require('./messengerMe
 const { getPreferredChannel } = require('./chatReplyChannel');
 
 const graph = 'https://graph.facebook.com/v19.0/me';
-const facebookAppSecret = process.env.FB_APP_SECRET || '';
+const { withFacebookAppSecretProof, noteTokenApp } = require('./facebookAppSecretProof');
 function facebookGraphParams(accessToken) {
-    const params = { access_token: accessToken };
-    if (facebookAppSecret) {
-        params.appsecret_proof = createHmac('sha256', facebookAppSecret).update(accessToken).digest('hex');
-    }
-    return params;
+    return withFacebookAppSecretProof(accessToken, { access_token: accessToken });
 }
 
 async function uploadAttachment(file, type, token) {
@@ -125,9 +121,10 @@ async function deliver({ user, customerId, pageId, message, file, attachmentType
             }
         }
         if (!names.some(needs)) return;
-        const [[page]] = await db.query('SELECT accesstoken FROM pageinfo WHERE pageid = ? LIMIT 1', [request.pageId]);
+        const [[page]] = await db.query('SELECT accesstoken, app_id FROM pageinfo WHERE pageid = ? LIMIT 1', [request.pageId]);
         if (page?.accesstoken) {
             const token = page.accesstoken;
+            noteTokenApp(token, page.app_id);
             const attachmentId = needs('image') ? await uploadAttachment(file, attachmentType, token) : null;
             const send = async (payload, part) => {
                 try {

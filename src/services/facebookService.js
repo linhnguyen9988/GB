@@ -9,7 +9,8 @@ const { AVA_DIR, GlobalPageID2 } = require('../configs/constants');
 const { LocDau } = require('../utils/text');
 const { downloadAvatar } = require('../utils/download');
 const { getBrowser } = require('./browserService');
-const { getPageToken, isTokenError, refreshPageTokensOnce } = require('./pageTokenService');
+const { getPageToken, getPageTokenRow, isTokenError, refreshPageTokensOnce } = require('./pageTokenService');
+const OWN_FB_APP_ID = process.env.FB_APP_ID || '1243895029872166';
 const { withFacebookAppSecretProof } = require('./facebookAppSecretProof');
 
 async function ShareToPage2(message, videoid) {
@@ -82,17 +83,20 @@ async function UpdateUToken(id, token) {
 
 async function fetchFbProfile(fbuserid, pageid, { saveAvatar = true } = {}) {
     for (let attempt = 0; attempt < 2; attempt++) {
-        const token = await getPageToken(pageid);
+        const tokenRow = await getPageTokenRow(pageid);
+        const token = tokenRow && tokenRow.token;
         if (!token) {
             console.error('[fetchFbProfile] ' + fbuserid + ': thiếu page token (page ' + pageid + ' chưa có trong bảng pageinfo?)');
             return null;
         }
+        const foreignApp = Boolean(tokenRow.appId && String(tokenRow.appId) !== String(OWN_FB_APP_ID));
+        const signParams = (params) => foreignApp ? { ...params } : withFacebookAppSecretProof(token, params);
 
         let res = null;
         let data = null;
         let requestError = null;
         try {
-            const profileParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+            const profileParams = new URLSearchParams(signParams({
                 fields: 'picture{url,is_silhouette},name', access_token: token
             }));
             res = await fetch('https://graph.facebook.com/' + encodeURIComponent(fbuserid) + '/?' + profileParams, {
@@ -117,7 +121,7 @@ async function fetchFbProfile(fbuserid, pageid, { saveAvatar = true } = {}) {
             for (const delayMs of [0, 500]) {
                 if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
                 try {
-                    const conversationParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+                    const conversationParams = new URLSearchParams(signParams({
                         user_id: String(fbuserid),
                         fields: 'id,participants,updated_time',
                         limit: '10',
@@ -151,7 +155,7 @@ async function fetchFbProfile(fbuserid, pageid, { saveAvatar = true } = {}) {
 
         if (!pic) {
             try {
-                const pictureParams = new URLSearchParams(withFacebookAppSecretProof(token, {
+                const pictureParams = new URLSearchParams(signParams({
                     redirect: 'false', type: 'large', access_token: token
                 }));
                 const pictureResponse = await fetch(

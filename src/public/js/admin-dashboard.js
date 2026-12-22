@@ -315,12 +315,25 @@
           badge.hidden = false;
           return;
         }
-        const days = Math.ceil((Number(status.nearest.expiresAt) * 1000 - Date.now()) / 86400000);
-        if (days > 30) { badge.hidden = true; return; }
-        badge.textContent = days <= 0
-          ? 'Page Token cần gia hạn ngay'
-          : 'Page Token còn ' + days + ' ngày · hãy lấy lại token';
-        badge.className = days <= 7 ? 'badge text-bg-danger mt-2' : 'badge text-bg-warning text-dark mt-2';
+        const ms = Number(status.nearest.expiresAt) * 1000 - Date.now();
+        const mins = Math.round(ms / 60000);
+        if (mins > 60 * 24 * 30) { badge.hidden = true; return; }
+        if (mins < 360) {
+          if (mins <= 0) {
+            badge.textContent = 'Page Token đã hết hạn · chờ tự làm mới';
+          } else {
+            const txt = mins < 90 ? ('~' + mins + ' phút') : ('~' + (mins / 60).toFixed(1) + ' giờ');
+            badge.textContent = 'Page Token còn ' + txt + ' · tự làm mới mỗi 50 phút';
+          }
+          badge.className = 'badge text-bg-secondary mt-2';
+        } else {
+          const days = Math.ceil(ms / 86400000);
+          if (days > 30) { badge.hidden = true; return; }
+          badge.textContent = days <= 0
+            ? 'Page Token cần gia hạn ngay'
+            : 'Page Token còn ' + days + ' ngày · hãy lấy lại token';
+          badge.className = days <= 7 ? 'badge text-bg-danger mt-2' : 'badge text-bg-warning text-dark mt-2';
+        }
         badge.hidden = false;
       } catch (_) {
         badge.textContent = 'Không kiểm tra được hạn Page Token';
@@ -329,6 +342,7 @@
       }
     }
     void refreshFacebookPageTokenBadge();
+    void LoadStreamlabsLog();
 
     function TokenPage(button) {
       if (!window.FB || !window.gbFacebookSdkReady) {
@@ -395,6 +409,49 @@
       } finally {
         button.textContent = 'Get User Token';
         button.disabled = false;
+      }
+    }
+
+    async function LoadStreamlabsLog() {
+      const box = document.getElementById('streamlabsLog');
+      if (!box) return;
+      try {
+        const response = await fetch('/api/admin/facebook/streamlabs-page-token/log', { cache: 'no-store', credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Không đọc được nhật ký.');
+        const runs = data.runs || [];
+        if (!runs.length) { box.innerHTML = '<li class="text-muted">Chưa có lần chạy nào.</li>'; return; }
+        box.innerHTML = runs.map(function (run) {
+          const when = new Date(run.ran_at).toLocaleString('vi-VN');
+          const by = run.trigger_by === 'manual' ? 'thủ công' : 'tự động';
+          const icon = run.ok ? '<span class="text-success">\u2714</span>' : '<span class="text-danger">\u2716</span>';
+          const detail = run.ok ? gbEscapeText((run.message || (run.pages + ' Page')).replace(/^Đã cập nhật\s*/, '')) : gbEscapeText(run.message || 'thất bại');
+          return '<li>' + icon + ' ' + gbEscapeText(when) + ' - ' + by + ' - ' + detail + '</li>';
+        }).join('');
+      } catch (error) {
+        box.innerHTML = '<li class="text-danger">' + gbEscapeText(error.message || 'Lỗi tải nhật ký.') + '</li>';
+      }
+    }
+
+    async function GetStreamlabsPageToken(button) {
+      button.disabled = true;
+      const original = button.textContent;
+      button.textContent = 'Đang lấy Page Token...';
+      try {
+        const response = await fetch('/api/admin/facebook/streamlabs-page-token', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          ShowCenterToast('danger', gbEscapeText(result.message || 'Không lấy được Page Token.'), 6000);
+          return;
+        }
+        ShowCenterToast('success', gbEscapeText(result.message || ('Đã cập nhật ' + result.pages + ' Page.')), 5000);
+        void refreshFacebookPageTokenBadge();
+      } catch (_) {
+        ShowCenterToast('danger', 'Không nhận được phản hồi khi lấy Page Token.', 5000);
+      } finally {
+        button.textContent = original;
+        button.disabled = false;
+        void LoadStreamlabsLog();
       }
     }
 
