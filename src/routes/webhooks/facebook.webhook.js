@@ -18,6 +18,19 @@ const { getNextCloudinary } = require('../../services/cloudinaryService');
 const fbMedia = require('../../services/fbMediaService');
 const { getPageToken } = require('../../services/pageTokenService');
 const { tryInsertMessageAsComment } = require('../../services/commentService');
+const avatarRefreshTried = new Map();
+function refreshMissingAvatar(userid, pageid) {
+    if (!userid || !pageid) return;
+    const now = Date.now();
+    const last = avatarRefreshTried.get(userid);
+    if (last && now - last < 6 * 60 * 60 * 1000) return;
+    if (avatarRefreshTried.size > 5000) avatarRefreshTried.clear();
+    avatarRefreshTried.set(userid, now);
+    const file = require('path').join(AVA_DIR, String(userid).replace(/[^A-Za-z0-9_-]/g, '') + '.jpg');
+    require('fs').promises.access(file).catch(() =>
+        fetchFbProfile(userid, pageid).catch(e => console.error('[FB webhook] Không lấy lại được avatar khách cũ:', e.message))
+    );
+}
 
 module.exports = function registerFacebookWebhook(router) {
     router.get(['/facebook', '/instagram', '/threads'], function (req, res) {
@@ -362,6 +375,7 @@ module.exports = function registerFacebookWebhook(router) {
                                             curCus.phone = newPhone;
                                         }
                                     }
+                                    if (!is_echo) refreshMissingAvatar(khachhang, pageid);
                                     const avatar = `https://aodaigiabao.com/images/ava/${khachhang}.jpg`
                                     EmitMessage(curCus.id, curCus.phone, avatar, sender, recipient, text || '', timemess, curCus.fbname, finalImageString, curCus.label, curCus.pageid, curCus.diachi, curCus.nuocngoai, echo, curCus.note, messid, templateJson, replyToMid ? { mid: replyToMid, text: replyToText, image: replyToImage, sender: replyToSender } : null);
                                     if (!is_echo && text && !isPhoneQR && sender !== GlobalPageID && sender !== GlobalPageID2) {
