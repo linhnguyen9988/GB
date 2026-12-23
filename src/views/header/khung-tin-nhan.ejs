@@ -1,0 +1,75 @@
+    <div class="modal fade" id="message-modal" data-chat-username="<%= user.username || '' %>" tabindex="-1" aria-labelledby="customer-name" aria-hidden="true">
+      <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-centered">
+        <div class="modal-content modal-content-messenger">
+          <div class="modal-header modal-header-messenger">
+            <div class="customer-info-messenger">
+              <button type="button" class="p-0 border-0 bg-transparent rounded-circle" data-message-customer-details aria-haspopup="dialog" aria-label="Xem thông tin khách hàng" title="Xem thông tin khách hàng">
+                <img id="customer-avatar" src="" class="avatar-messenger" alt="">
+              </button>
+              <div class="customer-details-messenger">
+                <button type="button" class="p-0 border-0 bg-transparent text-start" data-message-customer-details aria-haspopup="dialog" title="Xem thông tin khách hàng">
+                  <span id="customer-name" class="customer-name-messenger text1">Tên Khách Hàng</span>
+                </button>
+                <div id="last-order-info" class="last-order-info-container">
+                </div>
+                <% if (locals.careBusinessUrl) { %>
+                  <a id="care-chat-inbox" class="d-none small" href="<%= careBusinessUrl %>" target="_blank" rel="noopener noreferrer"
+                     data-customer-id="<%= customer.id %>" data-page-id="<%= customer.pageId %>">Business Suite <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                <% } %>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div id="modal-messages-container" class="modal-body messages-container-messenger" tabindex="0" aria-label="Lịch sử tin nhắn"></div>
+
+          <div class="modal-footer message-input-container">
+            <div class="messenger-file-buttons">
+              <button type="button" id="btn-take-photo" class="btn btn-icon-messenger" title="Chụp ảnh" aria-label="Chụp ảnh">
+                <i class="bi bi-camera"></i>
+              </button>
+              <button type="button" id="btn-choose-file" class="btn btn-icon-messenger" title="Chọn ảnh hoặc tệp" aria-label="Chọn ảnh hoặc tệp">
+                <i class="bi bi-image-fill"></i>
+              </button>
+              <button type="button" id="btn-send-payment-qr" class="btn btn-icon-messenger" title="Gửi QR thanh toán" aria-label="Gửi QR thanh toán">
+                <i class="bi bi-qr-code"></i>
+              </button>
+            </div>
+
+            <input type="file" id="input-take-photo" accept="image/*,video/*" capture="environment" style="display: none;">
+            <input type="file" id="input-choose-file" accept="image/*,video/*,audio/*" style="display: none;">
+
+            <div id="image-preview-container" style="display: none;">
+              <div id="image-preview"></div>
+              <span id="remove-image-btn">&times;</span>
+            </div>
+
+            <div class="input-with-button-wrapper">
+              <textarea id="message-input" class="form-control" placeholder="Nhập tin nhắn..." rows="1"></textarea>
+              <button id="send-message-button" class="send-button">
+                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64"
+                  height="64" viewBox="0 0 64 64">
+                  <image
+                    xlink:href="data:image/png;base64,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"
+                    x="0" y="0" width="64" height="64" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="image-viewer-modal" class="image-viewer-modal">
+      <span class="image-viewer-close">&times;</span>
+      <img class="image-viewer-content" id="full-size-image">
+    </div>
+
+    <div class="messenger-pane" id="messenger-pane">
+      <div class="pane-header">
+        <h3 style="color:#1a5dee;"><i class="bi bi-messenger"></i> Tin nhắn</h3>
+        <button class="pane-close-btn" id="close-messenger-btn">&times;</button>
+      </div>
+      <div class="pane-body" id="chat-list">
+      </div>
+    </div>

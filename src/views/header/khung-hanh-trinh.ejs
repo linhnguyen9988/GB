@@ -1,0 +1,59 @@
+    <div class="modal fade" id="trackingModal" tabindex="-1" role="dialog" aria-hidden="true">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header d-flex flex-column align-items-start pt-2">
+            <div class="d-flex justify-content-between w-100 align-items-center">
+              <h5 class="m-0 d-flex align-items-center">
+                <img id="header-customer-avatar" src="/images/ava/default.jpg" class="rounded-circle me-2 border"
+                  style="width: 30px; height: 30px; object-fit: cover;">
+                <span id="header-customer-name" class="fw-bold text-dark text1">...</span>
+              </h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="d-flex gap-3 mt-1" style="font-size: 0.85rem;">
+              <div>
+                <span class="text-muted">📱</span>
+                <a id="header-customer-phone-link" href="tel:" class="text-decoration-none">
+                  <span id="header-customer-phone" class="order-copy-badge">...</span>
+                </a>
+              </div>
+              <div>
+                <span class="text-muted">📦</span>
+                <span id="header-order-number" class="order-copy-badge" onclick="copyOrderNumber(this)"></span>
+                <button type="button" id="header-order-refresh" class="order-refresh-btn d-none" title="Cập nhật trạng thái từ Viettel" onclick="RefreshStatusInTracking(this)"><i class="bi bi-arrow-clockwise"></i></button>
+              </div>
+            </div>
+            <div class="small mt-1">
+              <span class="text-muted">Khối lượng</span>
+              <span id="header-order-weight" class="fw-semibold">—</span>
+            </div>
+            <div id="header-order-issue" class="small text-warning-emphasis mt-1" hidden></div>
+          </div>
+          <ul class="nav nav-tabs tracking-tabs px-3" id="trackingTabs">
+            <li class="nav-item">
+              <button type="button" class="nav-link active" id="tab-journey-btn" onclick="switchTrackingTab('journey')"><i class="bi bi-truck"></i> Hành trình</button>
+            </li>
+            <li class="nav-item">
+              <button type="button" class="nav-link" id="tab-calllog-btn" onclick="switchTrackingTab('calllog')"><i class="bi bi-telephone"></i> Cuộc gọi</button>
+            </li>
+          </ul>
+          <div class="modal-body" id="modal-tracking-content">
+          </div>
+          <dialog id="pod-viewer" class="pod-viewer" aria-labelledby="pod-viewer-title">
+            <div class="pod-viewer-toolbar">
+              <strong id="pod-viewer-title">Ảnh POD</strong>
+              <span data-pod-count aria-live="polite"></span>
+              <button type="button" data-pod-close aria-label="Đóng trình xem ảnh" autofocus>×</button>
+            </div>
+            <div class="pod-viewer-photo" data-pod-photo>
+              <img data-pod-image alt="" draggable="false" referrerpolicy="no-referrer">
+              <p data-pod-error role="status" hidden>Không tải được ảnh POD.</p>
+              <button type="button" data-pod-prev aria-label="Ảnh trước">‹</button>
+              <button type="button" data-pod-next aria-label="Ảnh sau">›</button>
+            </div>
+          </dialog>
+        </div>
+      </div>
+    </div>
+

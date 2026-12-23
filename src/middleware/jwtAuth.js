@@ -2,7 +2,7 @@
 const jwt = require('jsonwebtoken');
 const db = require('../configs/DBConnection');
 const { JWT_SECRET, COOKIE_NAME } = require('../configs/jwtConfig');
-const { getCareReturnPath, loginPath } = require('../utils/carePath');
+const { getCareReturnPath, loginPath } = require('../features/order-care/carePath');
 function extractToken(req) {
  const h = req.headers.authorization;
  return h && h.startsWith('Bearer ') ? h.slice(7) : req.cookies && req.cookies[COOKIE_NAME];

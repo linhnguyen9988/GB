@@ -13,3 +13,4 @@ src/public/donhang/
 /uploads/
 /dist
 src/routes/firebase-service-account.json
+src/configs/firebase-service-account.json

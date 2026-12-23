@@ -1,7 +1,7 @@
 'use strict';
 const session = require('express-session');
 const db = require('./DBConnection');
-const MySQLSessionStore = require('../services/mysqlSessionStore')(session);
+const MySQLSessionStore = require('./mysqlSessionStore')(session);
 
 module.exports = function configureSession() {
  const secret = process.env.SESSION_SECRET;

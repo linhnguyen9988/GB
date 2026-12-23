@@ -1,0 +1,30 @@
+  <header class="header-container d-flex flex-wrap align-items-center justify-content-center justify-content-lg-start">
+    <ul class="nav col-12 col-lg-auto me-lg-auto mb-2 justify-content-center mb-md-0 align-items-center">
+      <li><a href="/" id="theme-toggle-logo" class="d-flex align-items-center mb-2 mb-lg-0 text-dark text-decoration-none me-lg-auto me-xl-4">
+          <img src="/images/logo.png" alt="Logo" width="38" height="38" class="rounded-circle me-2 border">
+          <span class="fw-bold d-none d-md-inline text-primary">Gia Bảo</span>
+        </a></li>
+      <li class="nav-item"><a href="/" class="nav-link js-nav-link" data-path="/">
+          <i class="bi bi-clipboard-check"></i> <span>C. Đơn</span>
+        </a></li>
+      <li class="nav-item"><a href="/khachhang" class="nav-link js-nav-link" data-path="/khachhang">
+          <i class="bi bi-person-circle"></i> <span>K.Hàng</span>
+        </a></li>
+      <li class="nav-item"><a href="/donhang" class="nav-link js-nav-link" data-path="/donhang">
+          <i class="bi bi-box-seam"></i>
+        </a></li>
+      <li class="nav-item"><a href="#" id="open-messenger-btn" class="nav-link">
+          <i class="bi bi-briefcase-fill"></i>
+        </a></li>
+      <li class="nav-item"><a href="#" onclick="ScanQR2()" id="SQ" class="nav-link">
+          <i class="bi bi-qr-code-scan"></i>
+        </a></li>
+    </ul>
+    <script>
+      document.querySelectorAll('.js-nav-link').forEach(function (a) {
+        if (a.getAttribute('data-path') === window.location.pathname) {
+          a.classList.add('active');
+        }
+      });
+    </script>
+  </header>

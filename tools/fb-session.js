@@ -1,7 +1,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const puppeteer = require('puppeteer');
-const cfg = require('../src/chrome-config');
+const cfg = require('../src/features/facebook/chrome-config');
 
 const SAME_SITE = { no_restriction: 'None', none: 'None', lax: 'Lax', strict: 'Strict' };
 

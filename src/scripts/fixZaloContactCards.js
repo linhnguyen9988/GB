@@ -1,8 +1,8 @@
 'use strict';
 
 const db = require('../configs/DBConnection');
-const { readZaloContent } = require('../services/zaloMessageContent');
-const { archiveZaloMessage } = require('../services/zaloIncomingMediaStorage');
+const { readZaloContent } = require('../features/zalo/zaloMessageContent');
+const { archiveZaloMessage } = require('../features/zalo/zaloIncomingMediaStorage');
 
 function parseStored(message) {
     const text = String(message || '');

@@ -1,8 +1,8 @@
 'use strict';
 
 const db = require('../configs/DBConnection');
-const { storeZaloImage } = require('../services/zaloMediaStorage');
-const { archiveZaloMessage } = require('../services/zaloIncomingMediaStorage');
+const { storeZaloImage } = require('../features/zalo/zaloMediaStorage');
+const { archiveZaloMessage } = require('../features/zalo/zaloIncomingMediaStorage');
 
 async function migrateZaloImages() {
     let migrated = 0;

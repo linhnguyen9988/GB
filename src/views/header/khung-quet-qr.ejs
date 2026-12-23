@@ -1,0 +1,112 @@
+    <div class="modal" id="modalQR2" tabindex="-1" role="dialog">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body text-center">
+            <div id="video-container">
+              <video id="qr-video" width="85%"></video>
+              <div class="small text-muted mt-2">Đặt một tem vào giữa khung, giữ yên để xác nhận mã.</div>
+            </div>
+            <div id="qrcontainer">
+              <div id="qrresult"></div>
+            </div>
+            <br>
+            <div id="overlayx" onclick="off()">
+              <div id='copytext'><svg id='Copy_to_Clipboard_24' width='24' height='24' viewBox='0 0 24 24'
+                  xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'>
+                  <rect width='24' height='24' stroke='none' fill='currentColor' opacity='0' />
+                  <g transform="matrix(0.25 0 0 0.25 12 12)">
+                    <g transform="matrix(1 0 0 1 0 -1)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(245,194,118); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-40, -39)"
+                        d="M 12.728 73.5 C 11.5 73.5 10.5 72.482 10.5 71.23 L 10.5 6.769 C 10.5 5.518000000000001 11.5 4.5 12.728 4.5 L 33.693 4.5 C 33.563 5.01 33.5 5.505 33.5 6 C 33.5 9.584 36.416 12.5 40 12.5 C 43.584 12.5 46.5 9.584 46.5 6 C 46.5 5.505 46.437 5.01 46.308 4.5 L 67.273 4.5 C 68.5 4.5 69.5 5.518 69.5 6.769 L 69.5 71.23 C 69.5 72.48100000000001 68.5 73.5 67.272 73.5 L 12.728 73.5 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 0 -1)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(194,150,83); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-40, -39)"
+                        d="M 67.273 5 C 68.225 5 69 5.794 69 6.769 L 69 71.23100000000001 C 69 72.206 68.225 73 67.273 73 L 12.727 73 C 11.775 73 11 72.206 11 71.231 L 11 6.769 C 11 5.794 11.775 5 12.727 5 L 33.079 5 C 33.026 5.335 33 5.667 33 6 C 33 9.86 36.14 13 40 13 C 43.86 13 47 9.86 47 6 C 47 5.667 46.974 5.335 46.921 5 L 67.273 5 M 67.273 4 L 45.632999999999996 4 C 45.856 4.628 46 5.295 46 6 C 46 9.314 43.314 12 40 12 C 36.686 12 34 9.314 34 6 C 34 5.295 34.144 4.628 34.367 4 L 12.726999999999997 4 C 11.221 4 10 5.24 10 6.769 L 10 71.23100000000001 C 10 72.76 11.221 74 12.727 74 L 67.272 74 C 68.779 74 70 72.76 70 71.231 L 70 6.769 C 70 5.24 68.779 4 67.273 4 L 67.273 4 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 0 -35)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(102,121,143); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-40, -5)"
+                        d="M 40 1 C 42.206 1 44 2.794 44 5 C 44 7.2059999999999995 42.206 9 40 9 C 37.794 9 36 7.2059999999999995 36 5 C 36 2.7940000000000005 37.794 1 40 1 M 40 0 C 37.239 0 35 2.239 35 5 C 35 7.761 37.239 10 40 10 C 42.761 10 45 7.761 45 5 C 45 2.239 42.761 0 40 0 L 40 0 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 0 -30)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(102,121,143); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-40, -10)"
+                        d="M 44.38 4 C 44.453 4.323 44.5 4.655 44.5 5 C 44.5 7.484999999999999 42.485 9.5 40 9.5 C 37.515 9.5 35.5 7.485 35.5 5 C 35.5 4.655 35.547 4.323 35.62 4 L 26 4 L 26 12 C 26 14.209 27.791 16 30 16 L 50 16 C 52.209 16 54 14.209 54 12 L 54 4 L 44.38 4 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 14 14)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -54)" d="M 30.5 30.5 L 77.5 30.5 L 77.5 77.5 L 30.5 77.5 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 14 14)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(120,139,156); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -54)"
+                        d="M 77 31 L 77 77 L 31 77 L 31 31 L 77 31 M 78 30 L 30 30 L 30 78 L 78 78 L 78 30 L 78 30 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(1 0 0 1 14 14)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -54)"
+                        d="M 68 30 L 70 30 L 70 78 L 68 78 z M 58 30 L 60 30 L 60 78 L 58 78 z M 48 30 L 50 30 L 50 78 L 48 78 z M 38 30 L 40 30 L 40 78 L 38 78 z"
+                        stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(0 1 -1 0 14 29)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -69)" d="M 53 45 L 55 45 L 55 93 L 53 93 z" stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(0 1 -1 0 14 19)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -59)" d="M 53 35 L 55 35 L 55 83 L 53 83 z" stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(0 1 -1 0 14 9)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -49)" d="M 53 25 L 55 25 L 55 73 L 53 73 z" stroke-linecap="round" />
+                    </g>
+                    <g transform="matrix(0 1 -1 0 14 -1)">
+                      <path
+                        style="stroke: none; stroke-width: 1; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: rgb(242,250,255); fill-rule: nonzero; opacity: 1;"
+                        transform=" translate(-54, -39)" d="M 53 15 L 55 15 L 55 63 L 53 63 z" stroke-linecap="round" />
+                    </g>
+                  </g>
+                </svg>Đã Copy</div>
+            </div>
+            <div>
+              <select id="cam-list">
+                <option value="environment" selected>Mặc định</option>
+              </select>
+            </div>
+            <hr class="mt-1 mb-1" />
+            <button class="btn btn-outline-success" id="start-button"><svg fill="currentColor" width="16px" height="16px"
+                viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+                <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
+                <g id="SVGRepo_iconCarrier">
+                  <path
+                    d="M4,4h6v6H4V4M20,4v6H14V4h6M14,15h2V13H14V11h2v2h2V11h2v2H18v2h2v3H18v2H16V18H13v2H11V16h3V15m2,0v3h2V15H16M4,20V14h6v6H4M6,6V8H8V6H6M16,6V8h2V6H16M6,16v2H8V16H6M4,11H6v2H4V11m5,0h4v4H11V13H9V11m2-5h2v4H11V6M2,2V6H0V2A2,2,0,0,1,2,0H6V2H2M22,0a2,2,0,0,1,2,2V6H22V2H18V0h4M2,18v4H6v2H2a2,2,0,0,1-2-2V18H2m20,4V18h2v4a2,2,0,0,1-2,2H18V22Z">
+                  </path>
+                </g>
+              </svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>

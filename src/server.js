@@ -72,12 +72,12 @@ app.use(xhub({ algorithm: 'sha1', secret: 'af774e918b2b6336188792ef83fd7660' }))
 
 
 initWebRoutes(app);
-require('./services/zaloShipmentAlerts').start();
-require('./services/zaloCustomerChat').startListener();
-require('./services/facebookCustomerLabels').start();
-require('./services/chatPayments').start();
-require('./services/bankBalanceCheck').start();
-require('./services/streamlabsPageToken').startScheduler();
+require('./features/order-care/zaloShipmentAlerts').start();
+require('./features/zalo/zaloCustomerChat').startListener();
+require('./features/facebook/facebookCustomerLabels').start();
+require('./features/bank/chatPayments').start();
+require('./features/bank/bankBalanceCheck').start();
+require('./features/facebook/streamlabsPageToken').startScheduler();
 
 if (BEHIND_PROXY) {
     const server = http.createServer(app);

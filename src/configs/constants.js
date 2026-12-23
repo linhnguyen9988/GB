@@ -17,6 +17,13 @@ const SHIP_LABEL = SHIP_LABEL_ALIASES[SHIP_LABEL_RAW] || 'gb';
 if (!SHIP_LABEL_ALIASES[SHIP_LABEL_RAW]) {
     console.warn(`[SHIP_LABEL] Giá trị "${process.env.SHIP_LABEL}" không hợp lệ (chỉ nhận GB | JT), dùng mặc định: GB`);
 }
+// ===== Địa chỉ web và Facebook: sửa ở đây là đổi ở mọi nơi trên server =====
+const SITE_URL = 'https://aodaigiabao.com';
+const FB_APP_ID = process.env.FB_APP_ID || '1243895029872166';
+const FB_LOGIN_CONFIG_ID = process.env.FB_LOGIN_CONFIG_ID || '1823580338894295';
+const FB_GRAPH_VERSION = 'v23.0';
+const FB_GRAPH_URL = 'https://graph.facebook.com/' + FB_GRAPH_VERSION;
+// 2 page bán hàng. Trình duyệt có bản chép riêng, xem mục "Đổi page" trong HUONG-DAN-SUA-CODE.md
 const GlobalPageID = '223266991771270';
 const GlobalPageID2 = '102116919355833';
 
@@ -25,4 +32,4 @@ const AVA_DIR = path.join(PUBLIC_DIR, 'images', 'ava');
 const MESSPIC_DIR = path.join(PUBLIC_DIR, 'images', 'messpic');
 const DONHANG_DIR = path.join(PUBLIC_DIR, 'donhang');
 
-module.exports = { JT_PKEY, JT_API_ACCOUNT, JT_CUSTOMER_CODE, JT_PASSWORD, VIETTEL_WEBHOOK_TOKEN, FB_WEBHOOK_VERIFY_TOKEN, REGISTER_PATH, SHIP_LABEL, GlobalPageID, GlobalPageID2, PUBLIC_DIR, AVA_DIR, MESSPIC_DIR, DONHANG_DIR };
+module.exports = { SITE_URL, FB_APP_ID, FB_LOGIN_CONFIG_ID, FB_GRAPH_VERSION, FB_GRAPH_URL, JT_PKEY, JT_API_ACCOUNT, JT_CUSTOMER_CODE, JT_PASSWORD, VIETTEL_WEBHOOK_TOKEN, FB_WEBHOOK_VERIFY_TOKEN, REGISTER_PATH, SHIP_LABEL, GlobalPageID, GlobalPageID2, PUBLIC_DIR, AVA_DIR, MESSPIC_DIR, DONHANG_DIR };
