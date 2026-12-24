@@ -23,6 +23,7 @@ module.exports = function registerPageRoutes(router) {
         }
         // Bấm menu trong khung 1 trang (gb-shell.js): chỉ trả phần giữa, không trả menu và khung chat.
         res.vary('X-GB-Page');
+        res.set('Cache-Control', 'private, no-cache'); // Safari mở lại tab cũ thì phải hỏi server
         if (req.get('X-GB-Page') === '1') {
             res.locals.gbPart = true;
             res.set({ 'X-GB-Page': '1', 'X-GB-Carrier': res.locals.activeCarrier || 'none', 'Cache-Control': 'no-store' });
@@ -54,8 +55,5 @@ module.exports = function registerPageRoutes(router) {
 
     router.get(REGISTER_PATH, registerController.getPageRegister);//register
     router.post(REGISTER_PATH, registerController.guardRegistration, auth.validateRegister, registerController.createNewUser);
-    router.post("/logout", (req, res, next) => {
-        res.clearCookie('token');
-        loginController.postLogOut(req, res, next);
-    });
+    router.post("/logout", loginController.postLogOut);
 };

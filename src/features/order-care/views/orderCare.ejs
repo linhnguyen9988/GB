@@ -54,8 +54,9 @@
                 <div class="care-section-body">
                     <div class="care-customer-name">
                         <img src="/images/ava/<%= customer.id || 'default' %>.jpg" onerror="this.onerror=null; this.src='/images/ava/default.jpg'" alt="" width="42" height="42">
-                        <div><strong><%= customer.name %></strong><% if (customer.label) { %><div class="small"><%= customer.label %></div><% } %></div>
+                        <div><strong><%= customer.name %></strong></div>
                     </div>
+                    <div class="mb-3" data-care-label="<%= JSON.stringify({ customerId: customer.profileId, label: customer.label }) %>"></div>
                     <dl class="care-fields">
                         <div><dt>Số điện thoại</dt><dd><% if (tel(customer.phone)) { %><a href="tel:<%= tel(customer.phone) %>"><%= customer.phone %></a><% } else { %>—<% } %></dd></div>
                         <% if (customer.pageLabel) { %><div><dt>Facebook</dt><dd><%= customer.pageLabel %></dd></div><% } %>
@@ -102,6 +103,7 @@
     <% } %>
 </main>
 <script>
+    for (const box of document.querySelectorAll('[data-care-label]')) GBOrderCustomerLabel.mount(box, JSON.parse(box.dataset.careLabel));
     for (const button of document.querySelectorAll('[data-care-journey]')) {
         button.addEventListener('click', () => OrderJourney(...JSON.parse(button.dataset.careJourney)));
     }

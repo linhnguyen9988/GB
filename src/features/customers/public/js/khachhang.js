@@ -1183,6 +1183,24 @@ GB.onShow('/khachhang', function () {
     }
 });
 
+// Safari tự tải lại tab để lâu: tìm lại đúng khách đang xem.
+var searchToRestore = null;
+GB.remember('/khachhang', function () {
+    if (searchToRestore) return searchToRestore;
+    if (s.value.length < 2 || !$.fn.dataTable.isDataTable('#tblkhachhang')) return null;
+    return { search: s.value, row: GB.selectedRow('#tblkhachhang', 0) };
+}, function (saved) {
+    searchToRestore = saved;
+    s.value = saved.search;
+    $('#tblkhachhang').one('init.dt', function () {
+        setTimeout(function () {
+            searchToRestore = null;
+            GB.selectRow('#tblkhachhang', 0, saved.row);
+        }, 0);
+    });
+    SearchKhach();
+});
+
 Object.assign(window, {
     handleCheckDonHang, handleInLaiDon, OnUpdateUser, SearchKhach, SelectAll, UpdateRealFBID, AddDiaChi, CopyNameF, CopyPhoneF, CP, FixAddress, UpdateDCLD, MakeUpCol7
 });

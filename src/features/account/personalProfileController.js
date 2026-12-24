@@ -1,7 +1,7 @@
 'use strict';
 const db = require('../../configs/DBConnection');
 const bcrypt = require('bcryptjs');
-const { COOKIE_NAME } = require('../../configs/jwtConfig');
+const { COOKIE_NAME, COOKIE_OPTIONS } = require('../../configs/jwtConfig');
 exports.show = (req, res) => res.render('personalProfile', { user: req.user });
 exports.updateProfile = async (req, res) => {
     const fullname = typeof req.body.fullname === 'string' ? req.body.fullname.trim() : '';
@@ -27,7 +27,7 @@ exports.revokeSessions = async (req, res) => {
         );
         if (!result.affectedRows)
             return res.status(409).json({ success: false, message: 'Tài khoản vừa thay đổi. Vui lòng đăng nhập lại.' });
-        res.clearCookie(COOKIE_NAME);
+        res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
         return res.json({ success: true, message: 'Đã đăng xuất mọi phiên, bao gồm thiết bị này.' });
     } catch (_) {
         return res.status(500).json({ success: false, message: 'Chưa đăng xuất được các phiên. Vui lòng thử lại.' });
@@ -62,7 +62,7 @@ exports.changePassword = async (req, res) => {
         );
         if (!result.affectedRows)
             return res.status(409).json({ success: false, message: 'Tài khoản vừa thay đổi, hãy đăng nhập lại' });
-        res.clearCookie(COOKIE_NAME);
+        res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
         return res.json({ success: true, message: 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.' });
     } catch (_) {
         return res.status(500).json({ success: false, message: 'Không đổi được mật khẩu' });

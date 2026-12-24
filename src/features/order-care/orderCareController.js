@@ -59,7 +59,7 @@ async function show(req, res) {
         const userId = positiveId(row.customer_id);
         const facebookId = positiveId(row.facebook_id);
         const [[profile]] = await db.query(
-            `SELECT CAST(userid AS CHAR) AS customer_id, CAST(realfbid AS CHAR) AS facebook_id,
+            `SELECT CAST(id AS CHAR) AS profile_id, CAST(userid AS CHAR) AS customer_id, CAST(realfbid AS CHAR) AS facebook_id,
                     CAST(pageid AS CHAR) AS page_id, fbname, phone, diachi, label, note
              FROM khachhang WHERE id = ? OR userid = ? OR realfbid = ?
              ORDER BY CASE WHEN id = ? THEN 0 WHEN userid = ? THEN 1 ELSE 2 END, id DESC LIMIT 1`,
@@ -96,7 +96,7 @@ async function show(req, res) {
                 financialHistoryError: moneyHistoryError
             },
             customer: {
-                id: customerId, pageId, name: profile?.fbname || row.name || 'Khách hàng',
+                id: customerId, profileId: positiveId(profile?.profile_id), pageId, name: profile?.fbname || row.name || 'Khách hàng',
                 pageLabel: pageId === GlobalPageID ? 'Page 1' : pageId === GlobalPageID2 ? 'Page 2' : '',
                 phone: profile?.phone || row.phone, address: profile?.diachi || row.address,
                 label: profile?.label, note: profile?.note

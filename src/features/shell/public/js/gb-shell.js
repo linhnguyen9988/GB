@@ -278,6 +278,43 @@ window.GB = (() => {
         }
     }
 
+    // ===== Nhớ chỗ đang làm khi Safari tự tải lại tab để lâu =====
+    // read(): trả về thứ cần nhớ (null thì thôi). restore(giá trị): gọi 1 lần sau khi mục đã tải xong.
+    // Lưu trong sessionStorage: riêng từng tab, đóng tab là mất.
+    const REMEMBER_MS = 12 * 60 * 60 * 1000;
+    function remember(key, read, restore) {
+        if (standalone) return;
+        const name = 'gb-nho:' + (window.CURRENT_USER_ID || '') + ':' + key;
+        const save = () => {
+            try {
+                const value = read();
+                if (value) sessionStorage.setItem(name, JSON.stringify({ at: Date.now(), value }));
+                else sessionStorage.removeItem(name);
+            } catch (error) { console.warn('Không nhớ được trạng thái:', error.message); }
+        };
+        let saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(name)); } catch { /* hỏng hoặc bị chặn thì mở như mới */ }
+        if (saved && Date.now() - saved.at < REMEMBER_MS) {
+            try { restore(saved.value); } catch (error) { console.error('Không mở lại được chỗ cũ:', error); }
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+        window.addEventListener('pagehide', save);
+    }
+    function selectedRow(selector, idColumn) {
+        const dt = $.fn.dataTable.isDataTable(selector) ? $(selector).DataTable() : null;
+        const index = dt && dt.cell({ focused: true }).index();
+        const row = index && dt.row(index.row).data();
+        return row ? { id: String(row[idColumn]), column: index.column } : null;
+    }
+    function selectRow(selector, idColumn, wanted) {
+        const dt = $(selector).DataTable();
+        const row = wanted && dt.rows({ search: 'applied', order: 'applied' }).indexes().toArray()
+            .find(index => String(dt.row(index).data()[idColumn]) === wanted.id);
+        if (row === undefined || row === null) return;
+        dt.cell.blur();
+        dt.cell(row, wanted.column).focus();
+    }
+
     // Bảng có phím tắt: ẩn mục thì tắt phím, quay lại thì chọn đúng dòng cũ theo ID (cột idColumn),
     // không theo vị trí, vì trong lúc ẩn có thể có thêm dòng mới.
     function keepRow(selector, key, idColumn, { live = false } = {}) {
@@ -354,7 +391,7 @@ window.GB = (() => {
         for (const link of document.querySelectorAll('.js-nav-link')) link.classList.toggle('active', link.dataset.path === location.pathname);
     }
 
-    return { go, isActive, getPart, parse, setCarrier, keepRow, autoMore,
+    return { go, isActive, getPart, parse, setCarrier, keepRow, autoMore, remember, selectedRow, selectRow,
         onShow: (key, handler) => on('gb:show', key, handler),
         onHide: (key, handler) => on('gb:hide', key, handler),
         onAgain: (key, handler) => on('gb:again', key, handler) };

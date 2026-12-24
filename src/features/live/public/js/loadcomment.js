@@ -1719,3 +1719,34 @@ GB.onShow('/', function () {
     liveListShown = true;
 });
 GB.onAgain('/', RefreshLiveList);
+// Safari tự tải lại tab để lâu: tải lại đúng live đang mở và chọn lại dòng theo ID bình luận.
+// Không nhớ giá và số lượng đang gõ, để khỏi chốt nhầm bằng số cũ.
+var liveToRestore = null;
+GB.remember('/', function () {
+    if (liveToRestore) return liveToRestore;
+    if (!liveidfrominput.value || !$.fn.dataTable.isDataTable('#comment_table')) return null;
+    return { lives: liveidfrominput.value.split(','), row: GB.selectedRow('#comment_table', 8) };
+}, function (saved) {
+    const lives = saved.lives.filter(id => [...e.options].some(option => option.value === id));
+    if (!lives.length) return;
+    liveToRestore = saved;
+    const table = $('#comment_table');
+    let starting = false;
+    function loadNext() {
+        if (lives.length) {
+            e.value = lives.shift();
+            starting = true;
+            void LoadLive();
+            starting = false;
+            return;
+        }
+        table.off('init.dt', loaded);
+        liveToRestore = null;
+        GB.selectRow('#comment_table', 8, saved.row);
+    }
+    // LoadLive tạo một bảng rỗng trước khi lấy dữ liệu: bỏ qua lần báo đó (starting).
+    // init.dt báo trước khi LoadLive làm xong, nên chờ thêm một nhịp.
+    function loaded() { if (!starting) setTimeout(loadNext, 0); }
+    table.on('init.dt', loaded);
+    loadNext();
+});

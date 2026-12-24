@@ -2,7 +2,8 @@
 const { validationResult } = require("express-validator");
 const loginService = require("./loginService");
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET, JWT_EXPIRES_IN, COOKIE_NAME } = require("../../configs/jwtConfig");
+const { JWT_SECRET, JWT_EXPIRES_IN, COOKIE_NAME, COOKIE_OPTIONS } = require("../../configs/jwtConfig");
+const { loadUser } = require('../../middleware/jwtAuth');
 const { getCareReturnPath, loginPath } = require('../order-care/carePath');
 
 let getPageLogin = (req, res) => {
@@ -29,9 +30,7 @@ let handleLogin = async (req, res) => {
         const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 
         res.cookie(COOKIE_NAME, token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
+            ...COOKIE_OPTIONS,
             maxAge: 30 * 24 * 60 * 60 * 1000, // 30 ngày (ms)
         });
 
@@ -52,26 +51,27 @@ let checkLoggedIn = (req, res, next) => {
         req.user = decoded;
         next();
     } catch (err) {
-        res.clearCookie(COOKIE_NAME);
+        res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
         return res.redirect("/login");
     }
 };
 
-let checkLoggedOut = (req, res, next) => {
-    const token = req.cookies[COOKIE_NAME];
-    if (token) {
-        try {
-            jwt.verify(token, JWT_SECRET);
-            return res.redirect(getCareReturnPath(req.query?.returnTo) || '/');
-        } catch (_) {
-            res.clearCookie(COOKIE_NAME);
-        }
+// Phải kiểm tra giống hệt webAuth (loadUser). Nếu trang này cho là đã đăng nhập mà webAuth
+// cho là chưa thì trình duyệt bị đẩy qua lại / <-> /login và báo "chuyển hướng quá nhiều lần".
+let checkLoggedOut = async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (!req.cookies[COOKIE_NAME]) return next();
+    try {
+        if (await loadUser(req)) return res.redirect(getCareReturnPath(req.query?.returnTo) || '/');
+        res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
+    } catch (error) {
+        console.error('Lỗi kiểm tra đăng nhập:', error.code || error.message); // vẫn hiện trang đăng nhập
     }
     next();
 };
 
 let postLogOut = (req, res) => {
-    res.clearCookie(COOKIE_NAME);
+    res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
     return res.redirect("/login");
 };
 
