@@ -244,7 +244,7 @@
         }
     });
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refresh();
+        if (!document.hidden && GB.isActive('/admin')) refresh();
     });
     refresh();
 })();

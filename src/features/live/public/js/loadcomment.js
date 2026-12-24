@@ -99,6 +99,7 @@ function UpdateComment(openmess, selectedRow) {
 function InItKeys() {
     var t = $('#comment_table').DataTable();
     t.on('key', function (e, datatable, keyCode, cell, originalEvent) {
+        if (!GB.isActive('/')) return; // đang ở mục khác thì không chốt
         if (originalEvent && (originalEvent.ctrlKey || originalEvent.metaKey)) return;
         var x = datatable.row(cell.index().row).data();
         if ($('.modal.show').is('#modaledit, #message-modal, #modalxaconfirm, #modalalertx, #modalchot2')) {
@@ -1044,6 +1045,7 @@ async function sendPhoneUpdate(userid, phone, realfbid, diachi, liveid) {
 }
 
 socket.on('new-share', (data) => {
+    if (!GB.isActive('/')) return;
     ShowCenterToast('success', (data.fbname || 'Một khách hàng') + ' vừa chia sẻ livestream', 4000);
 });
 
@@ -1061,7 +1063,7 @@ socket.on('new-phone', (data) => {
             }
         }
     }).draw(false);
-    if (updated) {
+    if (updated && GB.isActive('/')) {
         ShowCenterToast('success', 'Đã cập nhật số điện thoại: ' + data.phone, 3000);
     }
 });
@@ -1685,3 +1687,35 @@ if (document.readyState === 'loading') {
 } else {
     InitMobileChot();
 }
+
+// ===== Khung 1 trang =====
+// Mục này không tải lại khi bấm menu, nên phải tự lấy live mới vào danh sách chọn.
+GB.keepRow('#comment_table', '/', 8, { live: true });
+async function RefreshLiveList() {
+    try {
+        const list = GB.parse(await GB.getPart('/')).getElementById('liveidcombobox');
+        const selected = e.value;
+        let added = false;
+        for (const fresh of [...list.options].reverse()) {
+            const old = [...e.options].find(option => option.value === fresh.value);
+            if (!old) {
+                e.prepend(document.importNode(fresh, true));
+                added = true;
+            } else {
+                old.textContent = fresh.textContent;
+                old.dataset.note = fresh.dataset.note;
+                old.dataset.status = fresh.dataset.status;
+            }
+        }
+        if (e.options.length > 1) e.querySelector('option[value="none"]')?.remove();
+        // Chưa tải live nào mà có live mới thì chọn sẵn live đó, như lúc mới mở web.
+        if (added && !liveidfrominput.value) e.selectedIndex = 0;
+        else e.value = selected;
+    } catch (error) { console.error('Lỗi cập nhật danh sách live:', error); }
+}
+var liveListShown = false;
+GB.onShow('/', function () {
+    if (liveListShown) void RefreshLiveList();
+    liveListShown = true;
+});
+GB.onAgain('/', RefreshLiveList);

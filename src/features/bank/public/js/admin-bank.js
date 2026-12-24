@@ -28,20 +28,27 @@
         pages = 1,
         sequence = 0,
         controller,
+        moreBusy = false,
         accountsBusy = false;
     function setStatus(text, danger = false) {
         const el = find('[data-bank-message]');
         el.textContent = text;
         el.classList.toggle('text-danger', danger);
     }
-    async function load(silent = false) {
+    const shownIds = new Set(); // giao dịch đang hiện, để không bị trùng khi có giao dịch mới chen vào
+    // silent: tự cập nhật mỗi 30 giây, chỉ thêm giao dịch mới lên đầu.
+    // append: kéo xuống thì nối thêm 20 giao dịch cũ hơn.
+    async function load(silent = false, append = false) {
+        if (silent && moreBusy) return;
+        moreBusy = append;
         const requestId = ++sequence;
         controller?.abort();
         controller = new AbortController();
         const params = new URLSearchParams(new FormData(form));
-        params.set('page', page);
+        params.set('page', append ? page + 1 : 1);
         params.set('bank', activeBank);
-        if (!silent) setStatus('Đang tải lịch sử giao dịch…');
+        let loaded = false;
+        if (!silent && !append) setStatus('Đang tải lịch sử giao dịch…');
         find('[data-bank-refresh]').disabled = true;
         try {
             const response = await fetch('/api/admin/bank-transactions?' + params, {
@@ -52,7 +59,7 @@
             const result = await response.json();
             if (!response.ok || !result.success) throw new Error(result.message || 'Không tải được lịch sử ngân hàng.');
             if (requestId !== sequence) return;
-            page = result.page;
+            if (append) page = result.page;
             pages = result.pages;
             const selectedAccount = form.elements.account.value;
             form.elements.account.innerHTML =
@@ -65,8 +72,13 @@
                 const el = find(`[data-bank-total="${key}"]`);
                 if (el) el.textContent = key === 'count' ? new Intl.NumberFormat('vi-VN').format(value) : money(value);
             }
-            find('[data-bank-body]').innerHTML = result.data.length
-                ? result.data
+            const body = find('[data-bank-body]');
+            // Tự cập nhật mà không còn giao dịch nào trùng là đã về hơn 20 cái mới: hiện lại từ đầu cho khỏi sót.
+            const merge = append || (silent && result.data.some(row => shownIds.has(String(row.id))));
+            if (!merge) { shownIds.clear(); page = result.page; }
+            const fresh = result.data.filter(row => !shownIds.has(String(row.id)));
+            fresh.forEach(row => shownIds.add(String(row.id)));
+            const html = fresh
                       .map(
                           row => `<tr>
                 <td class="bank-time">${esc(row.occurredAt)}<small>${esc(bankNames[String(row.bank).toLowerCase()] || row.bank)} ${esc(row.account)}</small></td>
@@ -74,13 +86,18 @@
                 <td class="numeric bank-amount ${row.direction === 'in' ? 'bank-in' : 'bank-out'}">${row.direction === 'in' ? '+' : '−'}${esc(money(row.amount))}</td>
                 <td class="bank-content">${esc(row.content || 'Không có nội dung')}<small>Mã GD: ${esc(row.reference || 'Chưa có')}</small></td></tr>`
                       )
-                      .join('')
-                : '<tr><td colspan="4" class="text-center muted py-4">Không có giao dịch phù hợp.</td></tr>';
-            find('[data-bank-page]').textContent = `Trang ${page}/${pages} · ${result.summary.count} giao dịch`;
+                      .join('');
+            if (append) body.insertAdjacentHTML('beforeend', html);
+            else if (merge) body.insertAdjacentHTML('afterbegin', html);
+            else body.innerHTML = html || '<tr><td colspan="4" class="text-center muted py-4">Không có giao dịch phù hợp.</td></tr>';
+            find('[data-bank-page]').textContent = `Đang hiện ${shownIds.size}/${result.summary.count} giao dịch`;
+            loaded = true;
             setStatus('Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
         } catch (error) {
             if (requestId !== sequence || error.name === 'AbortError') return;
             setStatus(error.message, true);
+            if (append || silent) return; // giữ các giao dịch đang hiện
+            shownIds.clear();
             find('[data-bank-body]').innerHTML =
                 '<tr><td colspan="4" class="text-center muted py-4">Không tải được dữ liệu theo bộ lọc này.</td></tr>';
             panel.querySelectorAll('[data-bank-total]').forEach(el => {
@@ -89,8 +106,12 @@
         } finally {
             if (requestId === sequence) {
                 find('[data-bank-refresh]').disabled = false;
-                find('[data-bank-prev]').disabled = page <= 1;
-                find('[data-bank-next]').disabled = page >= pages;
+                moreBusy = false;
+                const more = find('[data-bank-more]');
+                more.disabled = false;
+                more.hidden = page >= pages || !shownIds.size;
+                more.textContent = 'Tải thêm';
+                if (loaded) checkMore();
             }
         }
     }
@@ -100,18 +121,13 @@
         void load();
     });
     find('[data-bank-refresh]').addEventListener('click', () => void load());
-    find('[data-bank-prev]').addEventListener('click', () => {
-        if (page > 1) {
-            page--;
-            void load();
-        }
+    find('[data-bank-more]').addEventListener('click', event => {
+        if (moreBusy || page >= pages) return;
+        event.currentTarget.disabled = true;
+        event.currentTarget.textContent = 'Đang tải thêm…';
+        void load(false, true);
     });
-    find('[data-bank-next]').addEventListener('click', () => {
-        if (page < pages) {
-            page++;
-            void load();
-        }
-    });
+    const checkMore = GB.autoMore(find('[data-bank-more]'));
     for (const button of panel.querySelectorAll('[data-bank-period]'))
         button.addEventListener('click', () => {
             const end = new Date(root.dataset.today + 'T00:00:00Z');
@@ -331,13 +347,13 @@
     root.addEventListener('admin-view-change', event => activate(event.detail.view));
     activate(root.querySelector('.sidebar .nav-item.active')?.dataset.view);
     setInterval(() => {
-        if (active && !document.hidden) {
+        if (active && !document.hidden && GB.isActive('/admin')) {
             void loadAccounts();
             void load(true);
         }
     }, 30000);
     document.addEventListener('visibilitychange', () => {
-        if (active && !document.hidden) {
+        if (active && !document.hidden && GB.isActive('/admin')) {
             void loadAccounts();
             void load(true);
         }

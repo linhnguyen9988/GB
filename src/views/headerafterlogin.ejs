@@ -1,3 +1,4 @@
+<% if (!locals.gbPart) { -%>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -64,6 +65,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/gb-shell.css">
   <link rel="stylesheet" href="/css/order-status.css?v=20261109-status-contrast">
 </head>
 
@@ -155,3 +157,11 @@
 
 <%# Khung quét QR (HTML) -%>
 <%- include('header/khung-quet-qr.ejs') -%>
+
+<%# Chỗ gắn các popup dùng chung (chi tiết đơn, hủy đơn, trùng SĐT...) -%>
+  <div id="notetoshow"></div>
+<% if (!locals.gbStandalone) { -%>
+<%# Phần giữa của từng mục, gb-shell.js đưa vào đây -%>
+  <div id="gb-sections"></div>
+  <template id="gb-first">
+<% } } -%>

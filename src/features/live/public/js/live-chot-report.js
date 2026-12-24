@@ -43,6 +43,7 @@
         root.querySelector('#liveChotReportRefresh').addEventListener('click', load);
         root.addEventListener('hidden.bs.modal', () => {
             if (request) request.abort();
+            if (!GB.isActive('/')) return; // đã qua mục khác, quay lại sẽ tự bật phím
             try {
                 const table = $('#comment_table').DataTable();
                 table.keys.enable();
@@ -145,6 +146,7 @@
     document.getElementById('liveChotReportAll').addEventListener('click', () => open(false));
     document.getElementById('liveChotReportCustomer').addEventListener('click', () => open(true));
     document.addEventListener('keydown', event => {
+        if (!GB.isActive('/')) return;
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat || event.isComposing || document.querySelector('.modal.show')) return;
         if (event.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
         const key = event.key.toLowerCase();

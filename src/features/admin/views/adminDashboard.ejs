@@ -149,7 +149,7 @@
     </form>
     <p class="px-3" data-weight-status role="status" aria-live="polite"></p>
     <div class="table-responsive"><table class="table mb-0 admin-weight-table"><thead><tr><th>Đơn hàng</th><th>Cân nặng</th><th>Cập nhật đơn</th></tr></thead><tbody data-weight-body></tbody></table></div>
-    <div class="panel-footer"><span data-weight-page>Trang 1</span><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-weight-prev disabled>Trang trước</button><button type="button" class="btn btn-sm btn-outline-secondary" data-weight-next disabled>Trang sau</button></div></div>
+    <div class="panel-footer"><button type="button" class="gb-more" data-weight-more hidden>Tải thêm</button></div>
   </div>
 </section>
 <div class="modal fade admin-day-modal" id="adminDayModal" tabindex="-1" aria-labelledby="adminDayTitle" aria-hidden="true">
@@ -172,12 +172,11 @@
         <div data-day-summary class="row g-2 mb-3"></div>
         <p data-day-status class="small mb-2" role="status" aria-live="polite"></p>
         <div class="table-responsive"><table class="table align-middle mb-0"><thead data-day-head></thead><tbody data-day-orders></tbody></table></div>
+        <button type="button" class="gb-more" data-day-more hidden>Tải thêm</button>
       </div>
       <div class="modal-footer justify-content-between gap-2">
         <span data-day-page class="small text-muted"></span>
         <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-outline-secondary" data-day-prev>Trang trước</button>
-          <button type="button" class="btn btn-outline-secondary" data-day-next>Trang sau</button>
           <button type="button" class="btn btn-outline-primary" data-day-retry>Tải lại</button>
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
         </div>
@@ -275,7 +274,7 @@
   };
 </script>
 <script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js"></script>
-<script src="/js/admin-dashboard.js?v=20261224-fb-config"></script>
-<script src="/js/admin-management.js?v=20261122-registration"></script>
-<script src="/js/admin-bank.js?v=20261204-vietinbank"></script>
+<script src="/js/admin-dashboard.js?v=20261224-1trang"></script>
+<script src="/js/admin-management.js?v=20261224-1trang"></script>
+<script src="/js/admin-bank.js?v=20261224-1trang"></script>
 <%- include('footer'); -%>

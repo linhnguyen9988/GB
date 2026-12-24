@@ -1,5 +1,9 @@
+// Cả file nằm trong một hàm để tên như getRowIdx, toast, InItKeys không đụng với loadcomment.js,
+// vì hai mục cùng nằm trên một trang. Hàm nào gọi từ onclick="..." phải có tên ở danh sách cuối file.
+(() => {
 var s = document.getElementById("tenkhach");
 var searchfor = '';
+var ROWS_PER_LOAD = 20;
 var oldphone = '';
 var nuocx = 0;
 var cn = 0;
@@ -651,11 +655,8 @@ function SearchKhach() {
                             }
                         },
                     },
-                    lengthMenu: [
-                        [20, 25, 35, 50, -1],
-                        [20, 25, 35, 50, 'Tất cả']
-                    ],
-                    pageLength: 20,
+                    lengthChange: false,
+                    pageLength: ROWS_PER_LOAD, // kéo xuống thì thêm, xem ShowMoreRows
                     columnDefs: [
                         { target: 0, visible: false, searchable: false },
                         {
@@ -1128,3 +1129,61 @@ function loadDiaChiByPhone(phone) {
         }
     });
 }
+
+// ===== Kéo xuống xem thêm 20 khách =====
+function ShowMoreRows() {
+    if (!$.fn.dataTable.isDataTable('#tblkhachhang')) return;
+    var table = $('#tblkhachhang').DataTable();
+    var info = table.page.info();
+    if (info.end < info.recordsDisplay) table.page.len(info.length + ROWS_PER_LOAD).draw(false);
+}
+var moreRows = document.getElementById('khachhangMore');
+moreRows.addEventListener('click', ShowMoreRows);
+var checkMoreRows = GB.autoMore(moreRows);
+$('#tblkhachhang').on('draw.dt', function () {
+    var info = $('#tblkhachhang').DataTable().page.info();
+    moreRows.hidden = info.end >= info.recordsDisplay;
+    checkMoreRows();
+});
+// Bấm mũi tên tới gần dòng cuối cũng thêm khách, trước khi bảng kịp nhảy sang trang khác.
+$('#tblkhachhang').on('key-focus.dt', function (event, table, cell) {
+    var position = table.rows({ search: 'applied', order: 'applied' }).indexes().indexOf(cell.index().row);
+    if (position >= table.page.info().length - 3) setTimeout(ShowMoreRows, 0);
+});
+
+// ===== Khung 1 trang =====
+GB.keepRow('#tblkhachhang', '/khachhang', 0);
+
+function ApplyCarrier() {
+    var btn = document.getElementById('btnlendonkh');
+    var jt = window.ACTIVE_CARRIER === 'jt';
+    var name = jt ? 'J&T' : window.ACTIVE_CARRIER === 'viettel' ? 'Viettel' : 'Lên đơn';
+    if (btn) {
+        btn.title = 'Lên đơn ' + name;
+        btn.innerHTML = '<i class="bi bi-box-seam"></i> ' + gbEscapeText(name);
+    }
+    var kg = document.getElementById('KG');
+    var untouched = kg.value === kg.defaultValue;
+    kg.defaultValue = jt ? '2' : '1';
+    if (untouched) kg.value = kg.defaultValue;
+    document.getElementById('customerJtExchangeBox').hidden = !jt;
+    if (!jt) document.getElementById('customerJtExchange').checked = false;
+}
+// Đổi hãng mặc định trong Quản trị thì nút lên đơn ở đây đổi theo ngay.
+document.addEventListener('gb:carrier', ApplyCarrier);
+ApplyCarrier();
+var shownOnce = false;
+GB.onShow('/khachhang', function () {
+    // Máy khác có thể vừa đổi hãng mặc định: hỏi lại server, getPart tự cập nhật.
+    if (shownOnce) GB.getPart('/khachhang').catch(function (error) { console.error(error); });
+    shownOnce = true;
+    // Kết quả tìm về lúc đang ở mục khác thì chưa chọn được dòng nào.
+    if ($.fn.dataTable.isDataTable('#tblkhachhang') && !$('#tblkhachhang').DataTable().cell({ focused: true }).any()) {
+        $('#tblkhachhang tbody td:eq(0)').click();
+    }
+});
+
+Object.assign(window, {
+    handleCheckDonHang, handleInLaiDon, OnUpdateUser, SearchKhach, SelectAll, UpdateRealFBID, AddDiaChi, CopyNameF, CopyPhoneF, CP, FixAddress, UpdateDCLD, MakeUpCol7
+});
+})();

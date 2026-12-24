@@ -1,0 +1,14 @@
+<%# Các dòng đơn hoàn: dùng lúc mở trang và mỗi lần kéo xuống tải thêm -%>
+<% for (const order of orders) { -%>
+<tr data-row="<%= order.billcode %>">
+    <th class="text-nowrap"><%= order.billcode %></th>
+    <td><%= order.name || '' %><small class="d-block text-muted"><%= order.phone || '' %></small></td>
+    <td class="text-nowrap"><%= order.carrier === 'jt' ? 'J&T' : 'Viettel Post' %></td>
+    <td class="text-nowrap"><%= Number(order.partial) ? 'Một phần' : 'Toàn bộ' %></td>
+    <td class="text-nowrap"><%= order.final_time %></td>
+    <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="/journey/<%= encodeURIComponent(order.billcode) %>" target="_blank" rel="noopener">Hành trình</a></td>
+</tr>
+<% } -%>
+<% if (hasNext) { -%>
+<tr data-more><td colspan="6"><button type="button" class="gb-more" data-more-url="<%= url({ page: page + 1, more: 1 }) %>">Tải thêm</button></td></tr>
+<% } -%>

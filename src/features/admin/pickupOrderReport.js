@@ -1,7 +1,7 @@
 'use strict';
 const db = require('../../configs/DBConnection');
 const dates = require('./returnedOrderReport');
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20; // số đơn mỗi lần kéo xuống
 const PICKUPS_SQL = `
     SELECT 'jt' AS carrier, l.realorderid AS billcode, MAX(l.name) AS name, MAX(l.phone) AS phone,
            MAX(l.statuscode) AS statuscode, MAX(l.statustext) AS statustext,

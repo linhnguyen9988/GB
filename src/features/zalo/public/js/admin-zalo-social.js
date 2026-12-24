@@ -182,6 +182,6 @@
     await refreshProgress();
   }));
   el('refresh').addEventListener('click', refreshProgress);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProgress(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && GB.isActive('/admin')) refreshProgress(); });
   render(); refreshProgress();
 })();

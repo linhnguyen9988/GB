@@ -1,5 +1,5 @@
 'use strict';
-document.addEventListener('DOMContentLoaded', () => {
+(() => {
     const root = document.getElementById('adminZaloChat');
     if (!root) return;
     const $ = s => root.querySelector('[data-azc-' + s + ']'),
@@ -569,17 +569,17 @@ document.addEventListener('DOMContentLoaded', () => {
     dashboard.addEventListener('admin-view-change', e => activate(e.detail.view));
     activate(location.hash.slice(1));
     setInterval(() => {
-        if (active && !document.hidden) {
+        if (active && !document.hidden && GB.isActive('/admin')) {
             void loadHistory();
         }
     }, 4000);
     setInterval(() => {
-        if (active && !document.hidden) void loadList();
+        if (active && !document.hidden && GB.isActive('/admin')) void loadList();
     }, 15000);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && active) {
+        if (!document.hidden && active && GB.isActive('/admin')) {
             void loadList();
             void loadHistory();
         }
     });
-});
+})();

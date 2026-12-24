@@ -1,0 +1,9 @@
+/* Khung 1 trang: mục đang ẩn không chiếm chỗ, đang tải thì mờ nhẹ. */
+.gb-section[hidden] { display: none !important; }
+#gb-sections.gb-loading { opacity: .55; transition: opacity .15s .15s; }
+
+/* Nút "Tải thêm" ở cuối danh sách, kéo tới gần thì tự chạy (GB.autoMore). */
+.gb-more { display: block; margin: .75rem auto; padding: .4rem 1rem; border: 0; background: none; color: var(--bs-secondary-color); font-size: .85rem; }
+.gb-more[hidden] { display: none; }
+/* K.Hàng kéo xuống để xem thêm nên không cần nút trang. C.Đơn vẫn phân trang. */
+#tblkhachhang_paginate { display: none; }

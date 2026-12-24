@@ -26,7 +26,7 @@
 
   function ShowEditRealID() {
     var table = $('#tblkhachhang').DataTable();
-    var data = table.row(getRowIdx()).data();
+    var data = table.row(table.cell({ focused: true }).index().row).data();
     document.getElementById("notetoshow").insertAdjacentHTML("afterend",
       `<div class="modal" tabindex="-1" role="dialog" id="modalupdaterealid">
     <div class="modal-dialog" role="document">

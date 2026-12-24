@@ -21,6 +21,12 @@ module.exports = function registerPageRoutes(router) {
             console.error('Lỗi đọc hãng lên đơn mặc định:', error.code || error.message);
             res.locals.activeCarrier = null;
         }
+        // Bấm menu trong khung 1 trang (gb-shell.js): chỉ trả phần giữa, không trả menu và khung chat.
+        res.vary('X-GB-Page');
+        if (req.get('X-GB-Page') === '1') {
+            res.locals.gbPart = true;
+            res.set({ 'X-GB-Page': '1', 'X-GB-Carrier': res.locals.activeCarrier || 'none', 'Cache-Control': 'no-store' });
+        }
         next();
     });
 

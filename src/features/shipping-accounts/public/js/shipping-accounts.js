@@ -40,6 +40,7 @@
         });
         current.textContent = selected ? 'Đang dùng ' + label(selected) : 'Chưa có tài khoản mặc định sẵn sàng để lên đơn.';
         select.disabled = accounts.length === 0;
+        GB.setCarrier(selected?.carrier);
     }
 
     function show(message, error = false) {
@@ -77,6 +78,7 @@
         if (!account) throw new Error('Chọn tài khoản lên đơn mặc định.');
         return request('/default', 'PUT', { carrier: account.carrier, accountId: account.accountId });
     });
+    document.addEventListener('gb:accounts', () => refresh().catch(error => show(error.message, true)));
     refresh().then(() => { defaultButton.disabled = select.disabled; }).catch(error => {
         current.textContent = 'Không tải được tài khoản vận chuyển.';
         show(error.message, true);

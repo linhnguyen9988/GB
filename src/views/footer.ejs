@@ -1,3 +1,7 @@
+<% if (!locals.gbPart) { -%>
+<% if (!locals.gbStandalone) { -%>
+  </template>
+<% } -%>
 <% if (typeof user !== 'undefined' && user) { %>
   <%- include('partials/referral-widget'); %>
   <script src="/js/referral-widget.js" defer></script>
@@ -29,5 +33,7 @@
 
 <script src="https://cdn.jsdelivr.net/alasql/0.3/alasql.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.7.12/xlsx.core.min.js"></script>
+<script src="/js/gb-shell.js?v=20261224"></script>
 </body>
 </html>
+<% } -%>

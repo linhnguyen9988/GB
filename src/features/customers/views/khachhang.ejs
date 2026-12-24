@@ -1,6 +1,4 @@
 <%- include('headerafterlogin'); -%>
-    <div id="notetoshow">
-    </div>
     <div class="table-responsive">
         <div class="table-wrapper">
             <div class="card">
@@ -52,6 +50,7 @@
                                 </thead>
                                 <tbody></tbody>
                             </table>
+                            <button type="button" class="gb-more" id="khachhangMore" hidden>Xem thêm</button>
                         </div>
                     </div>
                 </div>
@@ -72,15 +71,13 @@
                                                 onfocus="SelectX(this)">
                                             <span class="input-group-text" id="labelkg">KG</span>
                                         </div>
-                                        <% if (typeof activeCarrier !== 'undefined' && activeCarrier === 'jt') { %>
-                                            <div class="input-group mb-3">
+                                        <div class="input-group mb-3" id="customerJtExchangeBox" <%= typeof activeCarrier !== 'undefined' && activeCarrier === 'jt' ? '' : 'hidden' %>>
                                                 <label class="d-inline-flex align-items-center gap-1 small py-1" for="customerJtExchange"
                                                     style="padding-inline-start: calc(.75rem + var(--bs-border-width, 1px));">
                                                     <input type="checkbox" class="form-check-input m-0 flex-shrink-0" id="customerJtExchange">
                                                     <span>Đổi trả</span>
                                                 </label>
                                             </div>
-                                        <% } %>
                                         <div class="input-group mb-3">
                                             <select id="diachilendon" class="form-select">
                                             </select>
@@ -175,5 +172,5 @@
                 </div>
             </div>
         </div>
-        <script src="/js/khachhang.js?v=20261207-facebook-graph-chat-send"></script>
+        <script src="/js/khachhang.js?v=20261224-1trang"></script>
         <%- include('footer'); -%>

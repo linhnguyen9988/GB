@@ -62,30 +62,14 @@
         <section id="return-details" class="card">
             <h2 class="h5 card-header mb-0">Đơn hoàn ngày <%= date(day) %></h2>
             <% if (!orders.length) { %>
-                <p class="p-3 mb-0 text-muted">Không có đơn trong trang này.</p>
+                <p class="p-3 mb-0 text-muted">Không có đơn hoàn trong ngày này.</p>
             <% } else { %>
                 <div class="table-responsive">
                     <table class="table align-middle table-hover mb-0">
                         <thead><tr><th>Mã vận đơn</th><th>Khách hàng</th><th>Hãng</th><th>Loại hoàn</th><th class="text-nowrap">Thời gian trạng thái cuối</th><th></th></tr></thead>
-                        <tbody><% for (const order of orders) { %>
-                            <tr>
-                                <th class="text-nowrap"><%= order.billcode %></th>
-                                <td><%= order.name || '' %><small class="d-block text-muted"><%= order.phone || '' %></small></td>
-                                <td class="text-nowrap"><%= order.carrier === 'jt' ? 'J&T' : 'Viettel Post' %></td>
-                                <td class="text-nowrap"><%= Number(order.partial) ? 'Một phần' : 'Toàn bộ' %></td>
-                                <td class="text-nowrap"><%= order.final_time %></td>
-                                <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="/journey/<%= encodeURIComponent(order.billcode) %>" target="_blank" rel="noopener">Hành trình</a></td>
-                            </tr>
-                        <% } %></tbody>
+                        <tbody><%- include('adminReturnedRows') %></tbody>
                     </table>
                 </div>
-            <% } %>
-            <% if (page > 1 || hasNext) { %>
-                <nav class="card-footer d-flex gap-3 align-items-center" aria-label="Phân trang đơn hoàn">
-                    <% if (page > 1) { %><a class="btn btn-sm btn-outline-secondary" href="<%= url({page: page - 1}) %>#return-details">Trang trước</a><% } %>
-                    <span>Trang <%= page %></span>
-                    <% if (hasNext) { %><a class="btn btn-sm btn-outline-secondary" href="<%= url({page: page + 1}) %>#return-details">Trang sau</a><% } %>
-                </nav>
             <% } %>
         </section>
         <p class="small text-muted mt-3">Hoàn một phần là một phần của tổng hoàn, không cộng thêm lần nữa.

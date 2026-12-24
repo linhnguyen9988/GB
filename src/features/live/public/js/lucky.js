@@ -69,7 +69,7 @@
     '<label style="display:block;padding:0 10px 6px;font-size:13px;cursor:pointer"><input type="checkbox" id="lucky-pr"> 🖨 In tem khi có người trúng</label>' +
     '<div class="lm" id="lucky-msg"></div>' +
     '<div class="lw" id="lucky-warn"></div>';
-  document.body.appendChild(w);
+  (document.querySelector('.gb-section[data-section="/"]') || document.body).appendChild(w);
   var $ = function (id) { return document.getElementById(id); };
   $('lucky-link').value = link;
   $('lucky-pr').checked = printOn;

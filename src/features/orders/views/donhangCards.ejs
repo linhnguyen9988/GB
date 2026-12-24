@@ -1,0 +1,84 @@
+<%# Các thẻ đơn của một trạng thái: dùng lúc mở trang và mỗi lần kéo xuống tải thêm (orderController.js) -%>
+<%
+    function formatVN(dateStr) {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        const two = n => String(n).padStart(2, '0');
+        return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    }
+-%>
+<% for (const order of group.orders) {
+    const status = getOrderStatus(order.provider, order.statuscode, order.statustext); -%>
+<div class="col-12 col-md-6 col-lg-4" data-row="<%= order.id %>">
+    <div class="card h-100 shadow-sm border-0 border-start border-4 border-<%= group.color %>">
+        <div class="card-body p-3">
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-primary small fw-bold">
+                    <i class="bi bi-upc-scan"></i> <%= order.realorderid %>
+                    <% if (order.provider === 'J&T') { %><span class="badge text-bg-secondary">J&amp;T</span><% } %>
+                </span>
+                <small class="text-muted"><%= formatVN(order.time) %></small>
+            </div>
+
+            <div class="d-flex align-items-center mb-2">
+                <img src="/images/ava/<%= order.userid %>.jpg" onerror="this.src='/images/ava/default.jpg'" class="rounded-circle me-2 border" style="width: 30px; height: 30px; object-fit: cover;">
+                <h6 class="fw-bold mb-0 text-dark text-nowrap overflow-hidden text1"><%= order.name %></h6>
+            </div>
+
+            <div class="mb-2">
+                <a href="tel:<%= order.phone %>" class="text-decoration-none fw-bold text-primary small">
+                    <i class="bi bi-telephone-fill me-1"></i><%= order.phone %>
+                </a>
+            </div>
+
+            <p class="small text-muted mb-3 text-truncate-2" style="height: 2.5rem;">
+                <i class="bi bi-geo-alt-fill me-1 text-primary"></i><%= order.address %>
+            </p>
+
+            <div class="row g-0 bg-light rounded p-2 text-center">
+                <div class="col-6 border-end border-white">
+                    <div style="font-size: 0.6rem;" class="text-muted uppercase">Trọng lượng</div>
+                    <div class="fw-bold small"><%= order.provider === 'J&T' && order.jt_reported_kg != null ? Number(order.jt_reported_kg) : order.kg %> kg</div>
+                    <% if (order.provider === 'J&T' && Number(order.original_kg) === 3) { %>
+                        <div class="small text-muted">Đã gửi J&amp;T 2 kg</div>
+                    <% } %>
+                </div>
+                <div class="col-6">
+                    <div style="font-size: 0.6rem;" class="text-muted uppercase">COD</div>
+                    <div class="fw-bold text-success small"><%= Number(order.cod).toLocaleString() %>đ</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer bg-white border-0 d-flex justify-content-between align-items-center pb-3">
+            <div class="overflow-hidden" style="max-width: 60%;">
+                <span class="badge gb-order-status text-bg-<%= status.color %> text-wrap text-start"><%= status.label %></span>
+                <% if (order.provider === 'J&T' && [118, 120].includes(Number(order.statuscode)) && order.issue) { %>
+                    <div class="small text-warning-emphasis text-break"><%= order.issue %></div>
+                <% } %>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <% if (order.userid && order.pageid) { %>
+                <a href="javascript:void(0);" 
+                   data-customer-id="<%= order.userid %>" 
+                   data-customer-name="<%= order.name %>" 
+                   data-sender-page-id="<%= order.pageid %>" 
+                   class="open-message-modal btn btn-light border btn-sm rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                    <i class="bi bi-chat-square-text-fill text-primary"></i>
+                </a>
+                <% } %>
+                <button class="btn btn-sm btn-outline-<%= group.color %> rounded-pill px-3 fw-bold"
+                        data-journey="<%= JSON.stringify([order.realorderid, order.name, order.userid || '', order.phone || '']) %>"
+                        onclick="OrderJourney(...JSON.parse(this.dataset.journey))">
+                    Chi tiết
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<% } -%>
+<% if (group.moreUrl) { -%>
+<div class="col-12" data-more><button type="button" class="gb-more" data-more-url="<%= group.moreUrl %>">Tải thêm</button></div>
+<% } else if (!group.orders.length && !group.isMore) { -%>
+<div class="col-12 text-center py-5 text-muted small">Không có dữ liệu đơn hàng.</div>
+<% } -%>

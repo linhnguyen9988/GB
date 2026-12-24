@@ -159,12 +159,16 @@
     const weightFilter = { search: '', carrier: '', period: 'recent', page: 1 };
     const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
     function weightButtons() {
-        find('[data-weight-prev]').disabled = weightBusy || weightFilter.page <= 1;
-        find('[data-weight-next]').disabled = weightBusy || !weightHasNext;
+        const more = find('[data-weight-more]');
+        more.disabled = weightBusy;
+        more.hidden = !weightHasNext;
+        more.textContent = weightBusy ? 'Đang tải thêm…' : 'Tải thêm';
         find('[data-weight-refresh]').disabled = weightBusy;
     }
-    function weightRows(orders) {
-        find('[data-weight-body]').innerHTML = orders.map(order => {
+    function weightRows(orders, append) {
+        const body = find('[data-weight-body]');
+        const shown = new Set(append ? [...body.rows].map(row => row.dataset.code) : []);
+        const html = orders.filter(order => !shown.has(String(order.realorderid || order.orderid || ''))).map(order => {
             const jt = order.provider === 'J&T';
             const format = new Intl.NumberFormat(jt ? 'en-US' : 'vi-VN', { useGrouping: !jt, maximumFractionDigits: jt ? 9 : 6 });
             const signed = new Intl.NumberFormat(jt ? 'en-US' : 'vi-VN', { useGrouping: !jt, maximumFractionDigits: jt ? 9 : 6, signDisplay: 'exceptZero' });
@@ -174,36 +178,47 @@
             const color = colors.includes(status.color) ? status.color : 'secondary';
             const code = String(order.realorderid || order.orderid || '');
             const date = order.updated_at ? new Date(order.updated_at) : null;
-            return `<tr><th scope="row"><div class="admin-order-identity"><span>${esc(code)}</span><span class="badge gb-order-status text-bg-${color} admin-order-status">${esc(status.label)}</span></div><small class="d-block text-muted fw-normal mt-1">${jt ? 'J&T' : 'Viettel Post'} · ${esc(order.name || '')}</small><a class="btn btn-sm btn-outline-primary mt-2" href="/journey/${encodeURIComponent(code)}" target="_blank" rel="noopener">Hành trình</a></th><td><dl class="admin-report-info"><dt>Gửi hãng</dt><dd>${format.format(declared)} kg</dd><dt>Hiện tại</dt><dd class="fw-semibold">${format.format(current)} kg</dd><dt>Chênh lệch</dt><dd>${signed.format(current - declared)} kg</dd>${declared !== original ? `<dt>Nhập ban đầu</dt><dd>${format.format(original)} kg</dd>` : ''}</dl></td><td>${date && Number.isFinite(date.getTime()) ? esc(dateFormat.format(date)) : '—'}</td></tr>`;
+            return `<tr data-code="${esc(code)}"><th scope="row"><div class="admin-order-identity"><span>${esc(code)}</span><span class="badge gb-order-status text-bg-${color} admin-order-status">${esc(status.label)}</span></div><small class="d-block text-muted fw-normal mt-1">${jt ? 'J&T' : 'Viettel Post'} · ${esc(order.name || '')}</small><a class="btn btn-sm btn-outline-primary mt-2" href="/journey/${encodeURIComponent(code)}" target="_blank" rel="noopener">Hành trình</a></th><td><dl class="admin-report-info"><dt>Gửi hãng</dt><dd>${format.format(declared)} kg</dd><dt>Hiện tại</dt><dd class="fw-semibold">${format.format(current)} kg</dd><dt>Chênh lệch</dt><dd>${signed.format(current - declared)} kg</dd>${declared !== original ? `<dt>Nhập ban đầu</dt><dd>${format.format(original)} kg</dd>` : ''}</dl></td><td>${date && Number.isFinite(date.getTime()) ? esc(dateFormat.format(date)) : '—'}</td></tr>`;
         }).join('');
+        if (append) body.insertAdjacentHTML('beforeend', html);
+        else body.innerHTML = html;
     }
-    async function loadWeight() {
+    // append: kéo xuống thì nối thêm 20 đơn, không xóa đơn đang hiện.
+    async function loadWeight(append = false) {
         const version = ++weightRequest;
         weightController?.abort();
         const active = new AbortController();
         weightController = active;
         weightBusy = true;
-        weightHasNext = false;
+        let failed = false;
+        const requested = { ...weightFilter, page: append ? weightFilter.page + 1 : 1 };
+        if (!append) {
+            weightHasNext = false;
+            find('[data-weight-body]').innerHTML = '';
+            message('[data-weight-status]', 'Đang tải đối chiếu cân nặng…');
+        }
         weightButtons();
-        find('[data-weight-body]').innerHTML = '';
-        find('[data-weight-page]').textContent = 'Trang ' + weightFilter.page;
-        message('[data-weight-status]', 'Đang tải đối chiếu cân nặng…');
         const timeout = setTimeout(() => active.abort(), 30000);
         try {
-            const result = await json('/api/admin/weight-changes?' + new URLSearchParams(weightFilter), { signal: active.signal });
+            const result = await json('/api/admin/weight-changes?' + new URLSearchParams(requested), { signal: active.signal });
             if (version !== weightRequest) return;
-            weightRows(result.orders);
+            weightRows(result.orders, append);
             weightLoaded = true;
             weightHasNext = result.hasNext;
             weightFilter.page = result.page;
-            find('[data-weight-page]').textContent = 'Trang ' + result.page;
-            message('[data-weight-status]', result.orders.length ? result.orders.length + ' đơn trên trang này' : 'Không có đơn chênh lệch cân nặng khớp bộ lọc.');
+            const shownCount = find('[data-weight-body]').rows.length;
+            message('[data-weight-status]', shownCount ? 'Đang hiện ' + shownCount + ' đơn' + (result.hasNext ? ', kéo xuống để xem thêm' : ' (đã hết)') : 'Không có đơn chênh lệch cân nặng khớp bộ lọc.');
         } catch (error) {
             if (version !== weightRequest) return;
+            failed = true;
             message('[data-weight-status]', error.name === 'AbortError' ? 'Tải quá lâu. Bấm Tải lại để thử lại.' : error.message || 'Không tải được cân nặng.', true);
         } finally {
             clearTimeout(timeout);
-            if (version === weightRequest) { weightBusy = false; weightButtons(); }
+            if (version === weightRequest) {
+                weightBusy = false;
+                weightButtons();
+                if (!failed) checkMoreWeight();
+            }
         }
     }
     find('[data-weight-form]').addEventListener('submit', event => {
@@ -215,12 +230,10 @@
         void loadWeight();
     });
     find('[data-weight-refresh]').addEventListener('click', () => void loadWeight());
-    find('[data-weight-prev]').addEventListener('click', () => {
-        if (!weightBusy && weightFilter.page > 1) { weightFilter.page--; void loadWeight(); }
+    find('[data-weight-more]').addEventListener('click', () => {
+        if (!weightBusy && weightHasNext) void loadWeight(true);
     });
-    find('[data-weight-next]').addEventListener('click', () => {
-        if (!weightBusy && weightHasNext) { weightFilter.page++; void loadWeight(); }
-    });
+    const checkMoreWeight = GB.autoMore(find('[data-weight-more]'));
     function activate(view) {
         if (view === 'users') { if (!usersLoaded) void loadUsers(); if (!registrationLoaded) void loadRegistration(); }
         if (view === 'weight' && !weightLoaded) void loadWeight();

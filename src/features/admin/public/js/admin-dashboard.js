@@ -34,7 +34,7 @@
             address: document.getElementById('viettelSenderAddress').value.trim()
           })
         });
-        window.location.reload();
+        await reloadViettelAccounts();
       } catch (error) {
         errorBox.textContent = error.message;
         errorBox.classList.remove('d-none');
@@ -228,7 +228,7 @@
           })
         });
         viettelModal().hide();
-        window.location.reload();
+        await reloadViettelAccounts();
       } catch (error) {
         showViettelError(error.message);
       } finally {
@@ -247,11 +247,27 @@
       else if (action === 'delete') deleteViettelAccount(accountId);
     });
 
+    // Chỉ lấy lại danh sách tài khoản: tải lại cả web sẽ mất live đang mở ở mục C.Đơn.
+    async function reloadViettelAccounts() {
+      let fresh;
+      try {
+        fresh = GB.parse(await GB.getPart('/admin')).getElementById('viettelAccountCards');
+      } catch (error) {
+        console.error(error);
+        ShowCenterToast('warning', 'Đã lưu, nhưng chưa tải lại được danh sách. Bấm F5 để xem.', 5000);
+        return;
+      }
+      document.getElementById('viettelAccountCards').replaceChildren(...fresh.childNodes);
+      for (const id of ['viettelSenderModal', 'viettelAccountModal']) bootstrap.Modal.getInstance(document.getElementById(id))?.hide();
+      document.dispatchEvent(new CustomEvent('gb:accounts'));
+      ShowCenterToast('success', 'Đã cập nhật tài khoản Viettel.', 2500);
+    }
+
     async function deleteViettelAccount(accountId) {
       if (!confirm('Ẩn tài khoản Viettel này khỏi danh sách quản trị? Đơn cũ vẫn giữ thông tin mã hóa để tiếp tục xử lý.')) return;
       try {
         await viettelApi(`/api/viettel/accounts/${encodeURIComponent(accountId)}`, { method: 'DELETE' });
-        window.location.reload();
+        await reloadViettelAccounts();
       } catch (error) { alert(error.message); }
     }
 
@@ -555,7 +571,7 @@
         root.dispatchEvent(new CustomEvent('admin-view-change', { detail: { view } }));
     }
     root.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
-    window.addEventListener('hashchange', () => showView(viewFromHash(), false));
+    window.addEventListener('hashchange', () => { if (GB.isActive('/admin')) showView(viewFromHash(), false); });
     showView(viewFromHash(), false);
 
     function reportLinks(day) {
@@ -650,8 +666,10 @@
     const detail = { day: root.dataset.today, type: 'pickup', carrier: '', page: 1 };
     let detailRequest = 0, detailController, detailBusy = false, detailHasNext = false, detailTrigger;
     function detailButtons() {
-        inModal('[data-day-prev]').disabled = detailBusy || detail.page <= 1;
-        inModal('[data-day-next]').disabled = detailBusy || !detailHasNext;
+        const more = inModal('[data-day-more]');
+        more.disabled = detailBusy;
+        more.hidden = !detailHasNext;
+        more.textContent = detailBusy ? 'Đang tải thêm…' : 'Tải thêm';
         inModal('[data-day-retry]').disabled = detailBusy;
     }
     function detailSummary(data) {
@@ -664,31 +682,36 @@
         inModal('[data-day-summary]').innerHTML = values.map(([label, value], index) =>
             `<div class="col-6 col-md-3"><div class="card"><span class="small text-muted">${label}</span><strong>${esc(value)}${data.type !== 'return' && index > 0 && value !== '—' ? ' ₫' : ''}</strong></div></div>`).join('');
     }
-    function detailRows(data) {
+    function detailRows(data, append) {
         const returned = data.type === 'return';
         const table = inModal('[data-day-orders]').closest('table');
         table.classList.add('admin-day-orders-table');
         inModal('[data-day-head]').innerHTML = '<tr><th>Đơn hàng</th><th>Khách hàng</th><th>' +
             (returned ? 'Thông tin hoàn' : 'COD, cước & nhận kiện') + '</th></tr>';
-        inModal('[data-day-orders]').innerHTML = data.orders.map(order => {
+        // Có đơn mới chen vào thì trang sau có thể lặp lại đơn đã hiện: bỏ đơn trùng.
+        const shown = new Set(append ? [...inModal('[data-day-orders]').rows].map(row => row.dataset.code) : []);
+        const html = data.orders.filter(order => !shown.has(String(order.billcode))).map(order => {
             const code = String(order.billcode || '');
             const codChanged = order.original_cod != null && Number(order.original_cod) !== Number(order.cod);
             const cod = `<strong${codChanged ? ' class="text-warning-emphasis"' : ''}>${money(order.cod)}</strong>`;
             const info = returned
                 ? `<dt>Loại hoàn</dt><dd>${Number(order.partial) ? 'Một phần' : 'Toàn bộ'}</dd><dt>Trạng thái cuối</dt><dd>${esc(order.final_time)}</dd>`
                 : `<dt>COD gốc</dt><dd>${money(order.original_cod)}</dd><dt>COD hiện tại</dt><dd>${cod}</dd><dt>Cước gồm VAT</dt><dd>${money(order.fee)}</dd><dt>Nhận kiện</dt><dd>${esc(order.picked_time)}</dd>`;
-            return `<tr><th scope="row"><div class="admin-order-identity"><span class="admin-report-code">${esc(code)}</span>${orderStatusBadge(order)}</div><div class="admin-report-carrier text-muted">${order.carrier === 'jt' ? 'J&T' : 'Viettel Post'}</div><a class="btn btn-sm btn-outline-primary" href="/journey/${encodeURIComponent(code)}" target="_blank" rel="noopener">Hành trình</a></th><td class="admin-report-customer"><div class="fw-semibold">${esc(order.name || 'Chưa có tên')}</div><div class="text-muted">${esc(order.phone || '')}</div></td><td><dl class="admin-report-info">${info}</dl></td></tr>`;
+            return `<tr data-code="${esc(code)}"><th scope="row"><div class="admin-order-identity"><span class="admin-report-code">${esc(code)}</span>${orderStatusBadge(order)}</div><div class="admin-report-carrier text-muted">${order.carrier === 'jt' ? 'J&T' : 'Viettel Post'}</div><a class="btn btn-sm btn-outline-primary" href="/journey/${encodeURIComponent(code)}" target="_blank" rel="noopener">Hành trình</a></th><td class="admin-report-customer"><div class="fw-semibold">${esc(order.name || 'Chưa có tên')}</div><div class="text-muted">${esc(order.phone || '')}</div></td><td><dl class="admin-report-info">${info}</dl></td></tr>`;
         }).join('');
+        if (append) inModal('[data-day-orders]').insertAdjacentHTML('beforeend', html);
+        else inModal('[data-day-orders]').innerHTML = html;
     }
-    async function loadDetail() {
+    // append: kéo xuống thì nối thêm 20 đơn, không xóa đơn đang hiện.
+    async function loadDetail(append = false) {
         const version = ++detailRequest;
         detailController?.abort();
         const active = new AbortController();
         detailController = active;
         detailBusy = true;
-        detailHasNext = false;
+        if (!append) { detail.page = 1; detailHasNext = false; }
         detailButtons();
-        const requested = { ...detail };
+        const requested = { ...detail, page: append ? detail.page + 1 : 1 };
         inModal('#adminDayTitle').textContent = 'Chi tiết ngày ' + dayText(requested.day);
         inModal('[data-day-date]').value = requested.day;
         inModal('[data-day-carrier]').value = requested.carrier;
@@ -697,13 +720,15 @@
             button.classList.toggle('active', selected);
             button.setAttribute('aria-pressed', String(selected));
         });
-        inModal('[data-day-summary]').innerHTML = '';
-        inModal('[data-day-orders]').innerHTML = '';
-        inModal('[data-day-head]').innerHTML = '';
         const status = inModal('[data-day-status]');
         status.classList.remove('text-danger');
-        status.textContent = 'Đang tải danh sách đơn…';
-        inModal('[data-day-page]').textContent = '';
+        if (!append) {
+            inModal('[data-day-summary]').innerHTML = '';
+            inModal('[data-day-orders]').innerHTML = '';
+            inModal('[data-day-head]').innerHTML = '';
+            status.textContent = 'Đang tải danh sách đơn…';
+            inModal('[data-day-page]').textContent = '';
+        }
         const timeout = setTimeout(() => active.abort(), 30000);
         try {
             const response = await fetch('/api/admin/report-day?' + new URLSearchParams(requested), {
@@ -712,25 +737,27 @@
             const data = await response.json();
             if (version !== detailRequest) return;
             if (!response.ok) throw new Error(data.message || 'Không tải được chi tiết ngày.');
+            detail.page = requested.page;
             detailSummary(data);
-            detailRows(data);
+            detailRows(data, append);
             detailHasNext = data.hasNext;
             const missing = data.type !== 'return' && (Number(data.summary.missing_original_cod) || Number(data.summary.missing_cod) || Number(data.summary.missing_fee));
-            status.textContent = !data.orders.length ? 'Không có đơn trong trang này.' :
+            status.textContent = !data.orders.length && !append ? 'Không có đơn trong ngày này.' :
                 (missing ? '* Tổng chỉ cộng các khoản đã có dữ liệu; một số đơn còn thiếu COD gốc hoặc cước. ' : '') +
                 (data.type === 'return' ? 'Đơn hoàn một phần đã nằm trong tổng, không cộng thêm.' : 'COD và cước theo cập nhật mới nhất đã lưu.');
-            const first = (data.page - 1) * 50 + 1;
-            inModal('[data-day-page]').textContent = data.orders.length
-                ? `${first}–${first + data.orders.length - 1} / ${count(data.summary.total)} đơn · Trang ${data.page}`
-                : 'Trang ' + data.page;
-            inModal('.modal-body').scrollTop = 0;
+            inModal('[data-day-page]').textContent = `Đang hiện ${inModal('[data-day-orders]').rows.length} / ${count(data.summary.total)} đơn`;
+            if (!append) inModal('.modal-body').scrollTop = 0;
         } catch (error) {
             if (version !== detailRequest) return;
             status.classList.add('text-danger');
             status.textContent = error.name === 'AbortError' ? 'Tải quá lâu. Bấm Tải lại để thử lại.' : error.message || 'Không tải được chi tiết ngày.';
         } finally {
             clearTimeout(timeout);
-            if (version === detailRequest) { detailBusy = false; detailButtons(); }
+            if (version === detailRequest) {
+                detailBusy = false;
+                detailButtons();
+                if (!status.classList.contains('text-danger')) checkMoreDetail();
+            }
         }
     }
     function openDay(day, type, trigger) {
@@ -771,14 +798,10 @@
         if (!event.target.value) return;
         detail.day = event.target.value; detail.page = 1; void loadDetail();
     });
-    inModal('[data-day-prev]').addEventListener('click', () => {
-        if (detailBusy || detail.page <= 1) return;
-        detail.page--; void loadDetail();
+    inModal('[data-day-more]').addEventListener('click', () => {
+        if (!detailBusy && detailHasNext) void loadDetail(true);
     });
-    inModal('[data-day-next]').addEventListener('click', () => {
-        if (detailBusy || !detailHasNext) return;
-        detail.page++; void loadDetail();
-    });
+    const checkMoreDetail = GB.autoMore(inModal('[data-day-more]'));
     inModal('[data-day-retry]').addEventListener('click', () => void loadDetail());
     dayModal.addEventListener('hidden.bs.modal', () => {
         detailRequest++;

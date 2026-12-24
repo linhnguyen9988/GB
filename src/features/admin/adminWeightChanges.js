@@ -1,6 +1,6 @@
 'use strict';
 const db = require('../../configs/DBConnection');
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20; // số đơn mỗi lần kéo xuống
 const CARRIERS = new Map([['jt', 'J&T'], ['viettel', 'Viettel']]);
 const JT_CONVERTED = "provider = 'J&T' AND original_kg = 3";
 const DECLARED_KG = `CASE WHEN ${JT_CONVERTED} THEN 2 ELSE original_kg END`;

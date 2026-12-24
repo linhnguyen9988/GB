@@ -82,10 +82,10 @@ async function dayDetails(req, res) {
             DATE_FORMAT(picked_at, '%d/%m/%Y %H:%i:%s') AS picked_time
             FROM (${pickups.PICKUPS_SQL}) p WHERE ${where}
             ORDER BY picked_at DESC, carrier, billcode LIMIT ? OFFSET ?`,
-        [...params, 51, (filter.page - 1) * 50]);
+        [...params, returns.PAGE_SIZE + 1, (filter.page - 1) * returns.PAGE_SIZE]);
         const totals = Object.fromEntries(Object.entries(summary).map(([key, value]) => [key, Number(value || 0)]));
         return res.json({ day, type, carrier, page: filter.page, summary: totals,
-            orders: orders.slice(0, 50), hasNext: orders.length > 50 });
+            orders: orders.slice(0, returns.PAGE_SIZE), hasNext: orders.length > returns.PAGE_SIZE });
     } catch (error) {
         console.error('[Admin chi tiết ngày]', error.code || error.message);
         return res.status(500).json({ message: 'Không tải được chi tiết ngày. Vui lòng thử lại.' });

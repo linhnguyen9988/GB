@@ -2,7 +2,7 @@
 
 const db = require('../../configs/DBConnection');
 const DAY_MS = 86400000;
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20; // số đơn mỗi lần kéo xuống
 const PATH = '/admin/returned-orders';
 
 function vnDay(now = Date.now()) {
@@ -67,11 +67,11 @@ function url(filter, changes = {}) {
     return PATH + '?' + new URLSearchParams(values).toString();
 }
 
-async function load(filter) {
+async function load(filter, { onlyOrders = false } = {}) {
     const condition = `final_at >= ? AND final_at < ?${filter.carrier ? ' AND carrier = ?' : ''}`;
     const params = [filter.from + ' 00:00:00', shiftDay(filter.to, 1) + ' 00:00:00'];
     if (filter.carrier) params.push(filter.carrier);
-    const [summary] = await db.query(`
+    const [summary] = onlyOrders ? [[]] : await db.query(`
         SELECT DATE_FORMAT(final_at, '%Y-%m-%d') AS day, COUNT(*) AS total,
                SUM(carrier = 'jt') AS jt, SUM(carrier = 'viettel') AS viettel,
                SUM(partial) AS partial

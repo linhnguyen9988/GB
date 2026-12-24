@@ -191,7 +191,7 @@ function createRepository(db) {
                 const count = Number(totals.count),
                     moneyIn = Number(totals.moneyIn),
                     moneyOut = Number(totals.moneyOut);
-                const pageSize = 50,
+                const pageSize = 20, // số giao dịch mỗi lần kéo xuống
                     pages = Math.max(1, Math.ceil(count / pageSize)),
                     page = Math.min(filters.page, pages);
                 const [rows] = await conn.query(
